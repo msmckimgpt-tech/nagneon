@@ -140,3 +140,22 @@ test('selectForViewer returns at most 2 entries: latest witnessed + 1 keyword-ma
   assert.match(selected.entries[0], /발로란트/);
   assert.match(selected.entries[1], /말레니아 전멸 사건/);
 });
+
+test('BroadcastChronicle normalizes placeholder game "자동 인식" to title without polluting keywords', () => {
+  const chronicle = new BroadcastChronicle(emptyChronicle());
+  const entry = chronicle.recordSession({
+    sessionId: 'auto-game-sess',
+    endedAt: 500_000,
+    game: '자동 인식',
+    title: '오늘도 같이 한 판',
+    messages: [{ id: 's1', kind: 'streamer', time: 499_000, text: '폭탄 또 터졌네' }],
+    witnesses: ['momo'],
+  });
+  assert.equal(entry.game, '');
+  assert.equal(entry.title, '오늘도 같이 한 판');
+  assert.ok(!entry.keywords.includes('자동'));
+  assert.ok(!entry.keywords.includes('인식'));
+  const view = chronicle.selectForViewer('momo', { now: 600_000 });
+  assert.match(view.entries[0], /오늘도 같이 한 판/);
+  assert.ok(!view.entries[0].includes('자동 인식'));
+});

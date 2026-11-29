@@ -89,7 +89,7 @@ export class Studio extends EventEmitter {
     this.reactions = new ReactionDiagnostics(now, (row) => this.trace.reaction(row));
     this.inputLatency = new InputLatency(now);
     this.resetCounters();
-    this.timer = setInterval(() => this.pump(), 250);
+    this.timer = setInterval(() => this.pump(), 100);
     this.timer.unref();
     this.world = world;
     this.ambient = new Ambient(this);
@@ -655,6 +655,8 @@ export class Studio extends EventEmitter {
       conversationSourceIds,
       viewerContext,
       speech = '',
+      streamState = null,
+      aiFeature,
     } = {},
   ) {
     const obs = Observation.parse(observation);
@@ -670,125 +672,174 @@ export class Studio extends EventEmitter {
         },
         at: observedAt,
       };
-    // Inference already consumes the first viewer's reaction time. Credit it
-    // once, after filtering; keep spacing between the remaining messages.
-    // Use the request start, never an older captured frame or observation.
     const responseWait =
       origin === 'live' && this.settings.mode === 'live' && Number.isFinite(responseStartedAt)
         ? Math.max(0, this.now() - responseStartedAt)
         : 0;
-    let delay = 0,
-      first = true,
-      admittedHints = this.admittedAdvice(adviceRequestId);
+    const state = streamState || {
+      delay: 0,
+      first: true,
+      admittedCount: 0,
+      admittedHints: this.admittedAdvice(adviceRequestId),
+      responseWait,
+    };
+    if (streamState && state.first) {
+      state.responseWait = responseWait;
+    }
     const duplicateContext =
       origin === 'live'
         ? { addressViewers: this.audience.addressing(this.settings, this.now()) }
         : undefined;
-    this.reactions.reject(
-      diagnosticId,
-      'pace',
-      Math.max(0, obs.messages.length - this.settings.chatPace),
-    );
-    for (const m of obs.messages.slice(0, this.settings.chatPace)) {
-      const context = viewerContext?.[m.personaId];
-      const durableReply = origin === 'live' && replySource(m, context, speech);
-      const messageExpiresAt = durableReply ? undefined : expiresAt;
-      if (
-        origin === 'live' &&
-        Number.isFinite(messageExpiresAt) &&
-        this.now() >= messageExpiresAt
-      ) {
-        this.reactions.reject(diagnosticId, 'expired');
-        continue;
-      }
-      const p = this.settings.personas.find((p) => p.id === m.personaId && p.enabled);
-      const hasOtherViewers = this.settings.personas.some(
-        (other) =>
-          other.enabled &&
-          !other.system &&
-          other.id !== this.settings.managerId &&
-          ['active', 'lurking'].includes(this.audience.presence[other.id]),
-      );
-      if (
-        origin === 'live' &&
-        this.settings.mode === 'live' &&
-        viewerContext &&
-        p?.id === this.settings.managerId &&
-        !managerMaySpeak(m, context, { persona: p, hasOtherViewers })
-      ) {
-        this.reactions.reject(diagnosticId, 'manager-role');
-        continue;
-      }
-      const blocked =
-        this.autonomy?.violatesStyleBoundary?.(m.personaId, m.text) ||
-        (origin === 'live' &&
-          this.settings.chatTone === 'cozy' &&
-          isPlayfulPushbackText(m.text) &&
-          !banterAllowed?.[m.personaId]) ||
-        this.settings.blockedWords.some((w) =>
-          m.text
-            .normalize('NFKC')
-            .toLocaleLowerCase()
-            .includes(w.normalize('NFKC').toLocaleLowerCase()),
-        );
-      const recent = [...this.messages.slice(-60), ...this.queue];
-      const duplicate =
-        origin === 'live'
-          ? repeatedChat(m, recent, this.now(), duplicateContext)
-          : recent.some((x) => x.text === m.text);
-      if (!p || blocked || duplicate || (m.spoiler && this.settings.spoilerGuard)) {
-        this.reactions.reject(
-          diagnosticId,
-          !p ? 'disabled' : blocked ? 'blocked' : duplicate ? 'duplicate' : 'spoiler',
-        );
-        if (p && !duplicate) this.log(`매니저: ${p.name} 메시지 보류`);
-        continue;
-      }
-      if (origin === 'live' && m.advice) {
-        const policy =
-          advicePolicy || liveAdvicePolicy('', this.settings.adviceMode, this.messages);
-        if (
-          !policy.allowed ||
-          (policy.maxMessages !== null && admittedHints >= policy.maxMessages)
-        ) {
-          this.reactions.reject(diagnosticId, 'advice');
-          continue;
-        }
-        admittedHints++;
-      }
-      const burst = origin === 'live' && (obs.excitement >= 0.65 || obs.messages.length >= 3);
-      delay += burst ? 250 + this.random() * 650 : 600 + this.random() * 1600;
-      if (first) {
-        delay = Math.max(0, delay - responseWait);
-        first = false;
-      }
-      this.reactions.admit(diagnosticId);
-      const queued = {
-        ...m,
+    const burst = origin === 'live' && (obs.excitement >= 0.65 || obs.messages.length >= 3);
+    const remainingPace = Math.max(0, this.settings.chatPace - state.admittedCount);
+    const batch = obs.messages.slice(0, remainingPace);
+    this.reactions.reject(diagnosticId, 'pace', Math.max(0, obs.messages.length - remainingPace));
+    for (const m of batch) {
+      this.admitSingleMessage(m, {
         origin,
+        expiresAt,
         chatDriven,
-        ...(loreIds?.length ? { loreIds } : {}),
-        ...(externalIds?.length ? { externalIds } : {}),
-        ...(conversationSourceIds?.length ? { conversationSourceIds } : {}),
-        ...(diagnosticId ? { diagnosticId } : {}),
-        ...(durableReply ? { replySourceId: durableReply.id } : {}),
-        ...(m.advice && adviceRequestId ? { adviceRequestId } : {}),
-        ...(origin === 'live' && this.settings.mode === 'live'
-          ? {
-              viewingVisit:
-                visits?.get(m.personaId) ?? this.audience.data.members[m.personaId]?.joinedAt,
-            }
-          : {}),
-        ...(screenSourceId ? { screenSourceId } : {}),
-        ...(Number.isFinite(messageExpiresAt) ? { expiresAt: messageExpiresAt } : {}),
-        createdAt: this.now(),
-        kind: m.kind === 'notice' && p.id === this.settings.managerId ? 'notice' : 'chat',
-        due: this.now() + delay,
-      };
-      this.queue.push(queued);
-      this.trace.queued(queued);
+        loreIds,
+        externalIds,
+        conversationSourceIds,
+        screenSourceId,
+        visits,
+        banterAllowed,
+        advicePolicy,
+        adviceRequestId,
+        diagnosticId,
+        viewerContext,
+        speech,
+        duplicateContext,
+        burst,
+        aiFeature,
+        state,
+      });
     }
     this.publish();
+  }
+
+  admitSingleMessage(
+    m,
+    {
+      origin = 'other',
+      expiresAt,
+      chatDriven = false,
+      loreIds,
+      externalIds,
+      conversationSourceIds,
+      screenSourceId,
+      visits,
+      banterAllowed,
+      advicePolicy,
+      adviceRequestId,
+      diagnosticId,
+      viewerContext,
+      speech = '',
+      duplicateContext,
+      burst = false,
+      aiFeature,
+      state,
+    },
+  ) {
+    if (state.admittedCount >= this.settings.chatPace) {
+      this.reactions.reject(diagnosticId, 'pace');
+      return false;
+    }
+    const context = viewerContext?.[m.personaId];
+    const durableReply = origin === 'live' && replySource(m, context, speech);
+    const messageExpiresAt = durableReply ? undefined : expiresAt;
+    if (origin === 'live' && Number.isFinite(messageExpiresAt) && this.now() >= messageExpiresAt) {
+      this.reactions.reject(diagnosticId, 'expired');
+      return false;
+    }
+    const p = this.settings.personas.find((p) => p.id === m.personaId && p.enabled);
+    const hasOtherViewers = this.settings.personas.some(
+      (other) =>
+        other.enabled &&
+        !other.system &&
+        other.id !== this.settings.managerId &&
+        ['active', 'lurking'].includes(this.audience.presence[other.id]),
+    );
+    if (
+      origin === 'live' &&
+      this.settings.mode === 'live' &&
+      viewerContext &&
+      p?.id === this.settings.managerId &&
+      !managerMaySpeak(m, context, { persona: p, hasOtherViewers })
+    ) {
+      this.reactions.reject(diagnosticId, 'manager-role');
+      return false;
+    }
+    const blocked =
+      this.autonomy?.violatesStyleBoundary?.(m.personaId, m.text) ||
+      (origin === 'live' &&
+        this.settings.chatTone === 'cozy' &&
+        isPlayfulPushbackText(m.text) &&
+        !banterAllowed?.[m.personaId]) ||
+      this.settings.blockedWords.some((w) =>
+        m.text
+          .normalize('NFKC')
+          .toLocaleLowerCase()
+          .includes(w.normalize('NFKC').toLocaleLowerCase()),
+      );
+    const recent = [...this.messages.slice(-60), ...this.queue];
+    const duplicate =
+      origin === 'live'
+        ? repeatedChat(m, recent, this.now(), duplicateContext)
+        : recent.some((x) => x.text === m.text);
+    if (!p || blocked || duplicate || (m.spoiler && this.settings.spoilerGuard)) {
+      this.reactions.reject(
+        diagnosticId,
+        !p ? 'disabled' : blocked ? 'blocked' : duplicate ? 'duplicate' : 'spoiler',
+      );
+      if (p && !duplicate) this.log(`매니저: ${p.name} 메시지 보류`);
+      return false;
+    }
+    if (origin === 'live' && m.advice) {
+      const policy = advicePolicy || liveAdvicePolicy('', this.settings.adviceMode, this.messages);
+      if (
+        !policy.allowed ||
+        (policy.maxMessages !== null && state.admittedHints >= policy.maxMessages)
+      ) {
+        this.reactions.reject(diagnosticId, 'advice');
+        return false;
+      }
+      state.admittedHints++;
+    }
+    state.delay += burst ? 250 + this.random() * 650 : 600 + this.random() * 1600;
+    if (state.first) {
+      state.delay = Math.max(0, state.delay - state.responseWait);
+      state.first = false;
+    }
+    this.reactions.admit(diagnosticId);
+    const queued = {
+      ...m,
+      origin,
+      chatDriven,
+      ...(loreIds?.length ? { loreIds } : {}),
+      ...(externalIds?.length ? { externalIds } : {}),
+      ...(conversationSourceIds?.length ? { conversationSourceIds } : {}),
+      ...(diagnosticId ? { diagnosticId } : {}),
+      ...(durableReply ? { replySourceId: durableReply.id } : {}),
+      ...(m.advice && adviceRequestId ? { adviceRequestId } : {}),
+      ...(origin === 'live' && this.settings.mode === 'live'
+        ? {
+            viewingVisit:
+              visits?.get(m.personaId) ?? this.audience.data.members[m.personaId]?.joinedAt,
+          }
+        : {}),
+      ...(screenSourceId ? { screenSourceId } : {}),
+      ...(Number.isFinite(messageExpiresAt) ? { expiresAt: messageExpiresAt } : {}),
+      ...(aiFeature ? { aiFeature } : {}),
+      createdAt: this.now(),
+      kind: m.kind === 'notice' && p.id === this.settings.managerId ? 'notice' : 'chat',
+      due: this.now() + state.delay,
+    };
+    this.queue.push(queued);
+    this.trace.queued(queued);
+    state.admittedCount++;
+    return true;
   }
   tickAudience() {
     if (this.settings.mode !== 'live') return;
@@ -1044,6 +1095,80 @@ export class Studio extends EventEmitter {
         this.trace.requested(this, diagnosticId, context, speechBatch.ids, screenTimeline?.through);
         this.trace.reaction(this.reactions.row(diagnosticId));
         const responseStartedAt = this.now();
+        const streamVisualExpiresAt = screenTimeline
+          ? screenTimeline.through + VIDEO_REACTION_TTL_MS
+          : context.capturedAt + SCREEN_REACTION_TTL_MS;
+        const streamState =
+          !idleConversation && !transcriptCandidates.length && this.settings.mode === 'live'
+            ? {
+                delay: 0,
+                first: true,
+                admittedCount: 0,
+                admittedHints: this.admittedAdvice(context.adviceRequestId),
+                responseWait: 0,
+                absentCount: 0,
+                consumed: [],
+              }
+            : null;
+        const streamBanterAllowed = streamState
+          ? Object.fromEntries(
+              Object.entries(personalContext.viewerContext).map(([id, value]) => [
+                id,
+                value.playfulPushback?.allowed === true,
+              ]),
+            )
+          : null;
+        const streamDupContext = streamState
+          ? { addressViewers: this.audience.addressing(this.settings, this.now()) }
+          : null;
+        const streamChatDriven = !speech.trim() && this.viewing.sameExternalInput(viewing);
+        const onStreamMessage = streamState
+          ? (rawMsg) => {
+              if (epoch !== this.epoch || !this.running || operation.superseded) return;
+              if (screenTimeline && !operation.hasSpeech && this.now() >= streamVisualExpiresAt)
+                return;
+              const parsed = Observation.shape.messages.element.safeParse({
+                kind: 'chat',
+                spoiler: false,
+                ...rawMsg,
+              });
+              if (!parsed.success) return;
+              const m = parsed.data;
+              const present =
+                context.visits.has(m.personaId) &&
+                sameViewingVisit(this.audience, m.personaId, context.visits.get(m.personaId)) &&
+                context.audience.eligible.includes(m.personaId);
+              if (!present) {
+                streamState.absentCount++;
+                streamState.consumed.push({ key: `${m.personaId}\0${m.text}`, absent: true });
+                this.reactions.reject(diagnosticId, 'absent');
+                return;
+              }
+              streamState.responseWait = Math.max(0, this.now() - responseStartedAt);
+              streamState.consumed.push({ key: `${m.personaId}\0${m.text}`, absent: false });
+              const admitted = this.admitSingleMessage(m, {
+                origin: 'live',
+                expiresAt: streamVisualExpiresAt,
+                chatDriven: streamChatDriven,
+                loreIds: [...operation.loreIds],
+                externalIds: operation.externalIds,
+                conversationSourceIds: [...operation.conversationSourceIds],
+                screenSourceId: screenTimeline?.sourceId,
+                visits: context.visits,
+                banterAllowed: streamBanterAllowed,
+                advicePolicy,
+                adviceRequestId: context.adviceRequestId,
+                diagnosticId,
+                viewerContext: personalContext.viewerContext,
+                speech,
+                duplicateContext: streamDupContext,
+                burst: true,
+                aiFeature,
+                state: streamState,
+              });
+              if (admitted) this.publish();
+            }
+          : undefined;
         const result = await this.provider.react(
           {
             aiFeature,
@@ -1061,6 +1186,7 @@ export class Studio extends EventEmitter {
             liveSpeech,
             transcriptCandidates,
             ambient,
+            ...(onStreamMessage ? { onStreamMessage } : {}),
             voiceCues:
               !idleConversation && this.voiceCues && this.now() - this.voiceCues.at < 30000
                 ? this.voiceCues
@@ -1084,6 +1210,8 @@ export class Studio extends EventEmitter {
           screenTimeline,
           idleConversation,
           image,
+          streamState,
+          aiFeature,
         });
         for (const message of this.queue)
           if (!previousQueue.has(message)) message.aiFeature = aiFeature;
@@ -1446,6 +1574,8 @@ export class Studio extends EventEmitter {
     screenTimeline,
     idleConversation,
     image,
+    streamState = null,
+    aiFeature,
   }) {
     const {
       capturedAt,
@@ -1466,6 +1596,9 @@ export class Studio extends EventEmitter {
     }
     this.tokens += Number(result.usage?.total_tokens) || 0;
     if (operation.superseded) {
+      if (streamState?.consumed.length) {
+        this.queue = this.queue.filter((m) => m.diagnosticId !== diagnosticId);
+      }
       if (operation.removedSource)
         this.reactions.reject(diagnosticId, 'cleared', result.observation.messages.length);
       return { outcome: 'superseded', result: { skipped: 'superseded' } };
@@ -1479,6 +1612,9 @@ export class Studio extends EventEmitter {
       !operation.hasSpeech &&
       this.now() >= visualExpiresAt
     ) {
+      if (streamState?.consumed.length) {
+        this.queue = this.queue.filter((m) => m.diagnosticId !== diagnosticId);
+      }
       this.reactions.reject(diagnosticId, 'expired', result.observation.messages.length);
       this.viewing.acknowledge(viewing);
       this.observation = null;
@@ -1489,10 +1625,11 @@ export class Studio extends EventEmitter {
     const eligibleMessages = observation.messages.filter((m) =>
       audience.eligible.includes(m.personaId),
     );
+    const rawAbsent = result.observation.messages.length - eligibleMessages.length;
     this.reactions.reject(
       diagnosticId,
       'absent',
-      result.observation.messages.length - eligibleMessages.length,
+      Math.max(0, rawAbsent - (streamState?.absentCount || 0)),
     );
     if (idleConversation) {
       // A chat opportunity is not a fresh visual observation, achievement,
@@ -1551,7 +1688,19 @@ export class Studio extends EventEmitter {
       finalMessages = independentMessages;
     }
     const chatDriven = !speech.trim() && this.viewing.sameExternalInput(viewing);
-    this.accept({ ...observation, messages: finalMessages }, capturedAt, false, 'live', {
+    const consumed = streamState ? [...streamState.consumed] : [];
+    const remainingMessages = streamState
+      ? finalMessages.filter((m) => {
+          const k = `${m.personaId}\0${m.text}`;
+          const idx = consumed.findIndex((c) => !c.absent && c.key === k);
+          if (idx >= 0) {
+            consumed.splice(idx, 1);
+            return false;
+          }
+          return true;
+        })
+      : finalMessages;
+    this.accept({ ...observation, messages: remainingMessages }, capturedAt, false, 'live', {
       diagnosticId,
       responseStartedAt,
       externalIds: operation.externalIds,
@@ -1571,6 +1720,8 @@ export class Studio extends EventEmitter {
       expiresAt: visualExpiresAt,
       viewerContext: personalContext.viewerContext,
       speech,
+      streamState,
+      aiFeature,
     });
     this.recordReactionExperience({
       observation,

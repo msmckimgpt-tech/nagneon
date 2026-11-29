@@ -358,16 +358,19 @@ export function selectUltralightContract(args = {}, { local = false } = {}) {
       kind: 'live-quiet',
       name: 'live_quiet',
       sceneObserved: false,
+      maxOutputTokens: 1000,
       schema: broadcastChatSchema(buildSchema({ messages: messageSchema({ local, liveText: true }) }), args),
       normalize: (raw) => normalizeObservation(raw, false),
     };
   }
 
+  const nullablePositiveMoment = { anyOf: [{ type: 'null' }, positiveMomentProp] };
+
   if (!media) {
     const props = {
       messages: messageSchema({ local, liveText: true }),
       ...(hasTranscript ? { transcriptCorrections: transcriptCorrectionsProp(local) } : {}),
-      positiveMoment: positiveMomentProp,
+      positiveMoment: nullablePositiveMoment,
       clipPicks: clipPicksProp,
       viewerChanges: viewerChangesProp,
     };
@@ -375,6 +378,7 @@ export function selectUltralightContract(args = {}, { local = false } = {}) {
       kind: 'live-text',
       name: 'live_text',
       sceneObserved: false,
+      maxOutputTokens: 1000,
       schema: broadcastChatSchema(buildSchema(props), args),
       normalize: (raw) => normalizeObservation(raw, false),
     };
@@ -387,7 +391,7 @@ export function selectUltralightContract(args = {}, { local = false } = {}) {
     confidence: { type: 'number', minimum: 0, maximum: 1 },
     excitement: { type: 'number', minimum: 0, maximum: 1 },
     ...(hasTranscript ? { transcriptCorrections: transcriptCorrectionsProp(local) } : {}),
-    positiveMoment: positiveMomentProp,
+    positiveMoment: nullablePositiveMoment,
     clipPicks: clipPicksProp,
     viewerChanges: viewerChangesProp,
   };
@@ -395,6 +399,7 @@ export function selectUltralightContract(args = {}, { local = false } = {}) {
     kind: 'live-vision',
     name: 'live_vision',
     sceneObserved: true,
+    maxOutputTokens: 1400,
     schema: broadcastChatSchema(buildSchema(props), args),
     normalize: (raw) => normalizeObservation(raw, true),
   };

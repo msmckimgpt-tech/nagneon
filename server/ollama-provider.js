@@ -3,6 +3,7 @@ import {z} from 'zod';
 import {Observation} from './schema.js';
 import {broadcastChatSchema} from './broadcast-chat.js';
 import {selectUltralightContract} from './ultralight-schema.js';
+import {createMessageStreamExtractor,isNdjsonResponse,readNdjsonStream} from './stream-messages.js';
 
 // Local constrained decoding needs the same lengths, ranges and UUIDs that
 // acceptance validates. The hosted-provider schema omits some of these bounds.
@@ -16,11 +17,13 @@ export class OllamaProvider extends OpenAIProvider {
     this.contextSize=Number(env.OLLAMA_CONTEXT_SIZE||65536);if(!Number.isInteger(this.contextSize)||this.contextSize<4096||this.contextSize>131072)throw Error('Ollama 문맥 크기는 4096~131072로 설정해주세요.');
   }
   status(){return {kind:'ollama',configured:this.available,model:this.model||'모델 미선택',effort:this.effort,transcriptionModel:this.transcriptionModel,authMessage:this.message,vision:this.vision,webSearch:false};}
-  async localRequest(path,body,signal,timeout=60000){
+  async localRequest(path,body,signal,timeout=60000,streamHandler=null){
     const combined=AbortSignal.any([...(signal?[signal]:[]),AbortSignal.timeout(timeout)]);
     try{
       const response=await this.fetcher(this.base+'/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',body:JSON.stringify(body),signal:combined});
-      if(!response.ok)throw Error('request');const reader=response.body.getReader();let length=0;const chunks=[];
+      if(!response.ok)throw Error('request');
+      if(streamHandler&&isNdjsonResponse(response))return await streamHandler(response);
+      const reader=response.body.getReader();let length=0;const chunks=[];
       try{for(;;){const {done,value}=await reader.read();if(done)break;length+=value.length;if(length>2*1024*1024)throw Error('size');chunks.push(value);}}
       finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
       combined.throwIfAborted();return JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -50,7 +53,17 @@ export class OllamaProvider extends OpenAIProvider {
     if(Buffer.byteLength(payload.instructions+text,'utf8')+images.length*4096+2300>this.contextSize)throw Error('로컬 모델의 문맥 예산을 넘었습니다. 문맥 크기를 늘리거나 참여 관객·화면 입력을 줄여주세요.');
     const isReplace=Boolean(args?.debugPrompt?.enabled&&args.debugPrompt.mode==='replace');
     const localSchema=this.pipelineMode==='ultralight'&&!isReplace?selectUltralightContract(args,{local:true}).schema:broadcastChatSchema(localFormat,args);
-    const result=await this.localRequest('chat',{model:this.model,stream:false,...this.think===undefined?{}:{think:this.think},format:localSchema,options:{num_predict:2200,num_ctx:this.contextSize},messages:[{role:'system',content:payload.instructions+'\n웹 검색 기능은 제공되지 않는다. 검색을 했다고 주장하지 않는다.'},{role:'user',content:text,...(images.length?{images:images.map(image=>image.slice(image.indexOf(',')+1))}:{})}]},signal);
+    const wantStream=typeof args?.onStreamMessage==='function'&&this.pipelineMode==='ultralight'&&!isReplace;
+    const result=await this.localRequest('chat',{model:this.model,stream:wantStream,...this.think===undefined?{}:{think:this.think},format:localSchema,options:{num_predict:payload.max_output_tokens||2200,num_ctx:this.contextSize},messages:[{role:'system',content:payload.instructions+'\n웹 검색 기능은 제공되지 않는다. 검색을 했다고 주장하지 않는다.'},{role:'user',content:text,...(images.length?{images:images.map(image=>image.slice(image.indexOf(',')+1))}:{})}]},signal,60000,wantStream?async(response)=>{
+      const extractor=createMessageStreamExtractor(args.onStreamMessage);
+      let content='',finalRow=null;
+      await readNdjsonStream(response,(row)=>{
+        const delta=row?.message?.content;
+        if(typeof delta==='string'&&delta){content+=delta;extractor.push(delta);}
+        if(row?.done)finalRow=row;
+      });
+      return {done:finalRow?.done??true,done_reason:finalRow?.done_reason,prompt_eval_count:finalRow?.prompt_eval_count,eval_count:finalRow?.eval_count,message:{content,tool_calls:finalRow?.message?.tool_calls}};
+    }:null);
     args.onAiUsage?.({input_tokens:result.prompt_eval_count,output_tokens:result.eval_count});
     if(result.done!==true||result.done_reason==='length'||result.message?.tool_calls?.length)throw Error('로컬 모델 응답이 완료되지 않았습니다. 모델과 출력 길이를 확인해주세요.');
     try{const observation=this.parseObservation(JSON.parse(result.message.content),args);const count=n=>Number.isSafeInteger(n)&&n>=0?n:undefined;return {observation,usage:{input_tokens:count(result.prompt_eval_count),output_tokens:count(result.eval_count),total_tokens:Number.isFinite(result.prompt_eval_count)&&Number.isFinite(result.eval_count)?result.prompt_eval_count+result.eval_count:undefined}};}

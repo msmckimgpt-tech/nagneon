@@ -11,6 +11,7 @@ import {communityWritingInstructions} from './community-writing.js';
 import {broadcastChatInstructions,audioEvidenceInstructions,broadcastChatSchema} from './broadcast-chat.js';
 import {buildUltralightBriefing,buildUltralightInstructions,resolvePipelineMode} from './ultralight-prompt.js';
 import {selectUltralightContract} from './ultralight-schema.js';
+import {createMessageStreamExtractor,isEventStreamResponse,readSseJsonStream} from './stream-messages.js';
 
 export const format = {
   type: 'json_schema', name: 'audience_reaction', strict: true,
@@ -29,17 +30,18 @@ export const format = {
 export class OpenAIProvider {
   constructor(env=process.env, fetcher=fetch) {
     this.pipelineMode=resolvePipelineMode(env);
-    this.sharedViewerContext=env.BACKSEAT_SHARED_VIEWER_CONTEXT==='1';
+    this.sharedViewerContext=this.pipelineMode==='ultralight'?env.BACKSEAT_SHARED_VIEWER_CONTEXT!=='0':env.BACKSEAT_SHARED_VIEWER_CONTEXT==='1';
     this.contextualMediaInstructions=env.BACKSEAT_CONTEXTUAL_MEDIA_INSTRUCTIONS!=='0';
     this.key=env.OPENAI_API_KEY || ''; this.base=(env.OPENAI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/,'');
     this.model=env.OPENAI_MODEL || 'gpt-6-astra'; this.effort=env.OPENAI_REASONING_EFFORT || 'low';
     this.transcriptionModel=env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-4o-mini-transcribe'; this.fetcher=fetcher;
   }
   status() { return { kind:'openai', configured:!!this.key, model:this.model, effort:this.effort, transcriptionModel:this.transcriptionModel }; }
-  async request(path,body,signal,multipart=false) {
+  async request(path,body,signal,multipart=false,streamHandler=null) {
     if (!this.key) throw new Error('API 키가 없습니다. 연결 설정에서 입력하거나 .env를 설정하세요.');
     const response=await this.fetcher(`${this.base}/${path}`, {method:'POST', headers:{Authorization:`Bearer ${this.key}`,...(multipart?{}:{'Content-Type':'application/json'})}, body:multipart?body:JSON.stringify(body),signal:AbortSignal.any([signal,AbortSignal.timeout(45000)])});
     if (!response.ok) throw new Error(`AI API 오류 (${response.status}). 모델 접근 권한, 잔액, 연결 설정을 확인하세요.`);
+    if (streamHandler && isEventStreamResponse(response)) return streamHandler(response);
     return response.json();
   }
   payload(args) {
@@ -79,7 +81,7 @@ export class OpenAIProvider {
         instructions:resolveDebugPrompt(instructions+(encoded.instructions?'\n'+encoded.instructions:''),debugPrompt),
         input:[{role:'user',content}],
         text:{format:responseFormat},
-        max_output_tokens:2200,
+        max_output_tokens:isReplace?2200:(contract.maxOutputTokens??2200),
         ...(settings.webSearch&&adviceRequested?{tools:[{type:'web_search'}]}:{})
       };
     }
@@ -168,7 +170,26 @@ ${communityWritingInstructions(special,settings.personas)}
     return selectUltralightContract(args).normalize(raw);
   }
   async react(args,signal) {
-    const result=await this.request('responses',this.payload(args),signal);
+    const payload=this.payload(args);
+    const isReplace=Boolean(args?.debugPrompt?.enabled&&args.debugPrompt.mode==='replace');
+    const wantStream=typeof args?.onStreamMessage==='function'&&this.pipelineMode==='ultralight'&&!isReplace;
+    const result=await this.request(
+      'responses',
+      wantStream?{...payload,stream:true}:payload,
+      signal,
+      false,
+      wantStream?async(response)=>{
+        const extractor=createMessageStreamExtractor(args.onStreamMessage);
+        let text='',completed=null;
+        await readSseJsonStream(response,(ev)=>{
+          if(ev.type==='response.output_text.delta'&&typeof ev.delta==='string'){text+=ev.delta;extractor.push(ev.delta);}
+          else if(ev.type==='response.output_text.done'&&typeof ev.text==='string'&&!text){text=ev.text;extractor.push(ev.text);}
+          else if((ev.type==='response.completed'||ev.type==='response.done')&&ev.response){completed=ev.response;}
+          else if(ev.type==='response.failed'||ev.type==='error'){throw new Error('AI 응답이 완료되지 않았습니다. 출력 제한 또는 모델 설정을 확인하세요.');}
+        });
+        return completed?{...completed,output_text:completed.output_text||text}:{status:'completed',output_text:text,usage:{}};
+      }:null
+    );
     args.onAiUsage?.(result.usage);
     if(result.status && result.status!=='completed') throw new Error('AI 응답이 완료되지 않았습니다. 출력 제한 또는 모델 설정을 확인하세요.');
     const raw=result.output_text || result.output?.filter(o=>o.type==='message').flatMap(o=>o.content || []).filter(c=>c.type==='output_text').map(c=>c.text).join('');

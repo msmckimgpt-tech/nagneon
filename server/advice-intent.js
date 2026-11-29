@@ -8,8 +8,9 @@ export function adviceIntent(speech=''){
   let requested=false,refused=false,single=false;
   for(const clause of text.split(/(?<=[.!?。！？\n])|(?<=말고)\s+|\s*(?:그런데|하지만|근데|대신)\s*/u)){
     const topic=/(?:훈수|힌트|공략|정답|도움|스포일러)/u.test(clause);
+    const methodTopic=/(?:(?:피하는|깨는|잡는|넘기는|넘는|막는|쓰는|가는|푸는|여는|파훼)\s*법|파훼법|공략법|대처법)/u.test(clause);
     const choice=/(?:골라|고르|선택|추천)/u.test(clause);
-    const declined=(topic&&/(?:말고|말아|말자|싫|필요\s*없|하지|금지|그만|안\s*(?:해|줘|주)|사양)/u.test(clause))
+    const declined=((topic||methodTopic)&&/(?:말고|말아|말자|싫|필요\s*없|하지|금지|그만|안\s*(?:해|줘|주)|사양)/u.test(clause))
       ||(choice&&/(?:주지\s*(?:마|말)|하지\s*(?:마|말)|해\s*주지\s*(?:마|말)|주지는?\s*말|주지\s*않|필요\s*없|금지|그만|말고|말아|말자)/u.test(clause))
       ||/(?:훈수|힌트|공략|정답|도움|스포일러)(?:는|은|도)?\s*없이/u.test(clause)
       ||/(?:알려\s*주지|도와\s*주지|말하지)\s*(?:마|말)|(?:no|without|stop|don't|do not)\b.{0,30}\b(?:hints?|advice|help|backseating)\b/u.test(clause)
@@ -20,6 +21,7 @@ export function adviceIntent(speech=''){
     if(/(?:부탁|요청|알려\s*달라|도와\s*달라).{0,12}(?:했|했던|했었|하던|했더|했잖|고\s*말했)/u.test(clause)
       ||(choice&&/(?:달라|줘|주세요|줄래).{0,8}(?:라고|고)\s*(?:했|말했|하던|했던|했었|했더|했잖)/u.test(clause)))continue;
     if((topic&&/(?:부탁|(?:해|알려|가르쳐|찾아|검색해|설명해)\s*(?:줘|주|줄)|(?:하나|조금|좀|만)\s*(?:줘|주|줄)|듣고\s*싶|가능할까|해도\s*돼)/u.test(clause))
+      ||(methodTopic&&/(?:(?:알려|가르쳐|설명해|말해)\s*(?:줘|주|줄)|어떻게)/u.test(clause))
       ||/^\s*(?:훈수|힌트|공략)(?:\s*(?:좀|부탁))?[.!?\s]*$/u.test(clause)
       ||/도와\s*(?:줘|주세|주실|줄래|줄\s*수)|\b(?:help me|can you help|give me (?:a |some |one |a single )?hints?)\b/u.test(clause)
       ||/^\s*help[!?.\s]*$/u.test(clause)

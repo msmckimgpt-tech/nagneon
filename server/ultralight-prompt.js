@@ -102,12 +102,12 @@ ${cast}
 
 [방송 맥락]
 ${categoryLine}
-- 규모: ${settings?.crowdStyle || 'cozy'} | 스포일러 차단: ${settings?.spoilerGuard ? 'ON' : 'OFF'} | 훈수 정책: ${settings?.adviceMode || 'on-request'} (이번 요청: ${adviceRequested ? '예' : '아니오'})${settings?.blockedWords?.length ? ` | 금칙어: ${settings.blockedWords.slice(0, 15).join(', ')}` : ''}
+- 규모: ${settings?.crowdStyle || 'cozy'} | 스포일러 차단: ${settings?.spoilerGuard ? 'ON' : 'OFF'} | 훈수 정책: ${settings?.adviceMode || 'on-request'}${settings?.blockedWords?.length ? ` | 금칙어: ${settings.blockedWords.slice(0, 15).join(', ')}` : ''}
 
 [채팅 감각]
 - ${TONE_GUIDANCE[tone] || TONE_GUIDANCE.spicy}
 - 웃기면 웃음만, 어이없으면 ?? 하나, 할 말 없으면 []. 한 명이 연달아 쳐도 되고 모두가 한 줄씩 돌아가며 말하지 않는다.
-- 각자 꽂히는 데만 반응한다. 매니저(${settings?.managerId || 'luna'})도 평소엔 다른 시청자처럼 반응하다 필요할 때만 1줄 안내(notice)한다.
+- 각자 꽂히는 데만 반응한다. 매니저(${settings?.managerId || 'luna'})도 평소엔 '어서오세요' 같은 진행자 인사 대신 다른 시청자처럼 반응하고, 운영 안내는 꼭 필요할 때만 1줄(notice)한다.
 - 훈수(advicePolicy)가 막혀 있으면 새 조작·해법을 권하지 않는다(의문형·농담 포장 힌트도 advice=true).
 - 각 관객은 자기 viewerContext(직접 본 채팅·기억·연대기·소리)만 쓴다. 입장 전 일이나 타인 기억·익명 후원자 정체를 지어내지 않는다.
 ${extras.length ? extras.join('\n') + '\n' : ''}
@@ -223,10 +223,57 @@ export function buildUltralightInstructions(args = {}) {
   });
 }
 
+function trimViewerPacket(packet) {
+  if (!packet || typeof packet !== 'object') return packet;
+  const out = {};
+  for (const [key, value] of Object.entries(packet)) {
+    if (key === 'speechStyle') continue;
+    if (
+      value === null &&
+      (key === 'arrivalClipMemory' || key === 'previous')
+    ) {
+      continue;
+    }
+    if (
+      Array.isArray(value) &&
+      value.length === 0 &&
+      (key === 'preferences' ||
+        key === 'heardSounds' ||
+        key === 'memories' ||
+        key === 'recollections' ||
+        key === 'clipMemories')
+    ) {
+      continue;
+    }
+    if (key === 'playfulPushback' && value && value.allowed === false) {
+      continue;
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+function trimViewerKnowledge(vk) {
+  if (!vk || typeof vk !== 'object') return vk;
+  const trimmed = {};
+  for (const [id, entry] of Object.entries(vk)) {
+    if (!entry || typeof entry !== 'object') {
+      trimmed[id] = entry;
+      continue;
+    }
+    const next = { ...entry };
+    if (Array.isArray(next.witnessed) && !next.witnessed.length) delete next.witnessed;
+    if (Array.isArray(next.taughtNotes) && !next.taughtNotes.length) delete next.taughtNotes;
+    if (Array.isArray(next.priorScenes) && !next.priorScenes.length) delete next.priorScenes;
+    trimmed[id] = next;
+  }
+  return trimmed;
+}
+
 /**
  * 우선순위 중심의 초경량 JSON 브리핑 데이터를 조립한다.
  * `compactViewerContext` 및 기존 목격 범위/출처 필드는 손실 없이 유지하면서
- * 비어 있거나 중복된 거대 필드는 제거한다.
+ * 비어 있거나 중복된 거대 필드는 제거하고, 정적->누적->동적 순으로 키를 정렬해 KV 캐시 적중을 높인다.
  */
 export function buildUltralightBriefing(args = {}, { liveSpeech = [], screenTimeline, hasImage = false } = {}) {
   const {
@@ -246,21 +293,30 @@ export function buildUltralightBriefing(args = {}, { liveSpeech = [], screenTime
   } = args;
 
   const isDailyNeutral = special?.kind === 'social-daily';
+  const compactContext = viewerContext
+    ? Object.fromEntries(
+        Object.entries(viewerContext).map(([id, packet]) => [id, trimViewerPacket(packet)]),
+      )
+    : undefined;
+  const compactKnowledge = viewerKnowledge ? trimViewerKnowledge(viewerKnowledge) : undefined;
+
   const data = {
-    ...(speech ? { streamerSpeech: speech } : { streamerSpeech: '' }),
+    ...(audience && !isDailyNeutral ? { audience } : {}),
+    ...(knowledge ? { knowledge } : {}),
+    ...(compactKnowledge ? { viewerKnowledge: compactKnowledge } : {}),
+    ...(culture?.enabled ? { culture } : {}),
+    ...(special ? { special } : {}),
+    ...(compactContext
+      ? { viewerContext: compactContext }
+      : { previous, chatHistory: history.slice(-35) }),
     ...(advicePolicy ? { advicePolicy } : {}),
     ...(ambient ? { ambient } : {}),
-    ...(transcriptCandidates?.length ? { transcriptCandidates } : {}),
     ...(voiceCues ? { voiceCues } : {}),
-    ...(liveSpeech.length ? { liveSpeech } : {}),
     ...(screenTimeline ? { screenTimeline } : {}),
+    ...(liveSpeech.length ? { liveSpeech } : {}),
+    ...(transcriptCandidates?.length ? { transcriptCandidates } : {}),
     hasImage,
-    ...(special ? { special } : {}),
-    ...(culture?.enabled ? { culture } : {}),
-    ...(viewerKnowledge ? { viewerKnowledge } : {}),
-    ...(viewerContext ? { viewerContext } : { previous, chatHistory: history.slice(-35) }),
-    ...(knowledge ? { knowledge } : {}),
-    ...(audience && !isDailyNeutral ? { audience } : {}),
+    ...(speech ? { streamerSpeech: speech } : { streamerSpeech: '' }),
   };
   return data;
 }

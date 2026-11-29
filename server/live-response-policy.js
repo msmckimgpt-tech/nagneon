@@ -24,7 +24,21 @@ export function replySource(message, context, speech = '') {
 }
 
 export function managerMaySpeak(message, context, { persona, hasOtherViewers = false } = {}) {
-  if (context?.conversationRhythm?.addressed && replySource(message, context)) return true;
+  if (context?.conversationRhythm?.addressed) {
+    if (replySource(message, context)) return true;
+    // Direct question to the manager may be labelled intent='moderation' (or 'reply')
+    // as long as replyTo points to the witnessed streamer/viewer question.
+    const history = context?.chatHistory || [];
+    const source = history.find((m) => m.id === message.replyTo && !m.fictional);
+    if (
+      ['moderation', 'reply'].includes(message.intent) &&
+      source &&
+      ['streamer', 'chat'].includes(source.kind) &&
+      requestsAnswer(source.text)
+    ) {
+      return true;
+    }
+  }
   // A notice must point to an actual witnessed public exchange. Empty-room
   // commentary and ungrounded operating notices do not qualify.
   if (message.kind === 'notice') {
