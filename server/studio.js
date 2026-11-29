@@ -429,6 +429,9 @@ export class Studio extends EventEmitter {
       throw error;
     }
     this.trace.session(this.sessionId, true);
+    if (this.settings.mode === 'live') {
+      void this.provider.warmup?.()?.catch?.(() => {});
+    }
     this.log(this.settings.mode === 'live' ? 'AI 방송 시작' : '리허설 시작');
     this.publish();
   }
@@ -440,6 +443,7 @@ export class Studio extends EventEmitter {
     this.running = false;
     this.epoch++;
     this.controller.abort();
+    void this.provider.resetSession?.()?.catch?.(() => {});
     this.busy = false;
     this.audioBusy = false;
     this.queue = [];

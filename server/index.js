@@ -25,6 +25,7 @@ import { ProviderChoice, ProviderSelection, hostedModelEnv } from './provider-ch
 import { OllamaProvider } from './ollama-provider.js';
 import { ConfiguredApiProvider } from './configured-api-provider.js';
 import { CodexProvider } from './codex-provider.js';
+import { AgyProvider } from './agy-provider.js';
 import { Knowledge } from './knowledge.js';
 import { LocalSound } from './local-sound.js';
 import { soundRoutes } from './sound-routes.js';
@@ -195,6 +196,9 @@ async function startServerImpl(
     };
   };
   let providerChoice;
+  if (!provider && process.env.AI_PROVIDER === 'agy') {
+    provider = new AgyProvider(process.env);
+  }
   if (!provider) {
     const selectionStore = useStore('provider-choice', ProviderSelection.nullable(), () => null);
     const initial =
@@ -1404,7 +1408,10 @@ async function startServerImpl(
           invoke('requests', () => requests.close()),
           invoke('tutorial', () => tutorial.operation),
           invoke('probe', () => probe.cancel()),
-          invoke('studio', () => studio.close()),
+          invoke('studio', async () => {
+            studio.close();
+            await provider.close?.();
+          }),
           invoke('culture', () => studio.culture.close()),
           invoke('clip-inspector', () => clipInspector.close()),
           invoke('speech', () => speech.close()),
