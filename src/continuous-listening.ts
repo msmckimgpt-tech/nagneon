@@ -7,7 +7,7 @@ import {
   type AudioFrames,
   type SpeechSegment,
 } from './continuous-microphone.ts';
-import { recognizeWithRecovery, type SpeechCapture } from './speech-flow.ts';
+import { recognizeWithRecovery, voiceBoundaryOptions, type SpeechCapture, type SpeechLatencyMode } from './speech-flow.ts';
 import { runSpeechOperation } from './speech-operation.ts';
 
 const RATE = 16000,
@@ -65,6 +65,8 @@ export class ContinuousListening {
     onCaptureFailure?: (error?: Error) => void;
     onStorageFailure?: () => void;
     attachScreen?: (capture: SpeechCapture) => void;
+    speechLatencyMode?: SpeechLatencyMode;
+    onVoiceStart?: (at: number) => void;
   };
   constructor(options: {
     inputSource?: 'microphone' | 'system-output';
@@ -78,13 +80,20 @@ export class ContinuousListening {
     onCaptureFailure?: (error?: Error) => void;
     onStorageFailure?: () => void;
     attachScreen?: (capture: SpeechCapture) => void;
+    speechLatencyMode?: SpeechLatencyMode;
+    onVoiceStart?: (at: number) => void;
   }) {
     this.options = options;
     this.drained = new Promise((resolve) => {
       this.resolveDrain = resolve;
     });
-    this.segmenter = new ContinuousSpeechSegmenter(Date.now(), (segment) =>
-      this.acceptSegment(segment),
+    this.segmenter = new ContinuousSpeechSegmenter(
+      Date.now(),
+      (segment) => this.acceptSegment(segment),
+      {
+        ...voiceBoundaryOptions(options.speechLatencyMode),
+        onVoiceStart: options.onVoiceStart,
+      },
     );
     this.controller = new SpeechListeningController({
       sessionId: options.sessionId,

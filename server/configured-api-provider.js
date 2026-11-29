@@ -1,4 +1,4 @@
-import { OpenAIProvider } from './provider.js';
+import { OpenAIProvider, resolveAdaptiveEffort } from './provider.js';
 import { Observation } from './schema.js';
 import { RoutedProvider } from './provider-routing.js';
 import {
@@ -91,6 +91,17 @@ export class ConfiguredApiProvider extends OpenAIProvider {
   payload(args) {
     const payload = super.payload(args);
     if (!this.config.effort) delete payload.reasoning;
+    else {
+      payload.reasoning = {
+        effort: resolveAdaptiveEffort({
+          model: this.model,
+          configuredEffort: this.config.effort,
+          args,
+          pipelineMode: this.pipelineMode,
+          env: process.env,
+        }),
+      };
+    }
     if (!this.config.webSearch) delete payload.tools;
     return payload;
   }
@@ -103,6 +114,7 @@ export class ConfiguredApiProvider extends OpenAIProvider {
       typeof args?.onStreamMessage === 'function' &&
       this.pipelineMode === 'ultralight' &&
       !isReplace;
+    const effectiveEffort = payload.reasoning?.effort;
     const result = await this.request(
       'chat/completions',
       {
@@ -121,7 +133,7 @@ export class ConfiguredApiProvider extends OpenAIProvider {
         ],
         response_format: { type: 'json_schema', json_schema: schema },
         max_completion_tokens: payload.max_output_tokens,
-        ...(this.config.effort ? { reasoning_effort: this.config.effort } : {}),
+        ...(effectiveEffort ? { reasoning_effort: effectiveEffort } : {}),
       },
       signal,
       false,

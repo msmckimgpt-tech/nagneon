@@ -41,12 +41,23 @@ export class ContinuousSpeechSegmenter {
   nextFrame = 0;
   windowStart = 0;
   parts: Int16Array[] = [];
-  boundary = new VoiceBoundary(0);
+  boundary: VoiceBoundary;
   wallStartedAt: number;
+  readonly boundaryOptions?: { silenceMs?: number; minElapsedMs?: number };
+  readonly onVoiceStart?: (at: number) => void;
   readonly onSegment: (segment: SpeechSegment) => void;
-  constructor(wallStartedAt: number, onSegment: (segment: SpeechSegment) => void) {
+  constructor(
+    wallStartedAt: number,
+    onSegment: (segment: SpeechSegment) => void,
+    options?: { silenceMs?: number; minElapsedMs?: number; onVoiceStart?: (at: number) => void },
+  ) {
     this.wallStartedAt = wallStartedAt;
     this.onSegment = onSegment;
+    this.boundaryOptions = options
+      ? { silenceMs: options.silenceMs, minElapsedMs: options.minElapsedMs }
+      : undefined;
+    this.onVoiceStart = options?.onVoiceStart;
+    this.boundary = new VoiceBoundary(0, this.boundaryOptions);
   }
   add({ startFrame, samples }: AudioFrames) {
     if (startFrame !== this.nextFrame)
@@ -58,7 +69,15 @@ export class ContinuousSpeechSegmenter {
     let power = 0;
     for (const sample of samples) power += (sample / 32768) ** 2;
     const rms = Math.sqrt(power / samples.length);
+    const hadVoice = this.boundary.firstVoiceAt !== null;
     const reason = this.boundary.sample(rms, now);
+    if (!hadVoice && this.boundary.firstVoiceAt !== null) {
+      this.onVoiceStart?.(
+        this.wallStartedAt +
+          (this.windowStart / CONTINUOUS_SPEECH_RATE) * 1000 +
+          this.boundary.firstVoiceAt,
+      );
+    }
     if (reason || now - (this.windowStart / CONTINUOUS_SPEECH_RATE) * 1000 >= VOICE_MAX_MS)
       this.finish();
     return rms;
@@ -76,7 +95,10 @@ export class ContinuousSpeechSegmenter {
       });
     this.parts = [];
     this.windowStart = this.nextFrame;
-    this.boundary = new VoiceBoundary((this.nextFrame / CONTINUOUS_SPEECH_RATE) * 1000);
+    this.boundary = new VoiceBoundary(
+      (this.nextFrame / CONTINUOUS_SPEECH_RATE) * 1000,
+      this.boundaryOptions,
+    );
   }
 }
 

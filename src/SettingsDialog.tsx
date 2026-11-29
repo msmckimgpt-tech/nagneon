@@ -188,6 +188,12 @@ export function SettingsDialog({state,initial,onClose,onSaved,onGuide,initialTab
               </select>
             </label>
           </div>
+          <label className="set-field">음성 반응 속도
+            <select value={draft.speechLatencyMode||'fast'} onChange={e=>update('speechLatencyMode',e.target.value as NonNullable<Settings['speechLatencyMode']>)}>
+              <option value="fast">빠른 반응 (300ms 침묵 감지 · 음성 키프레임 우선)</option>
+              <option value="balanced">안정형 (450ms 침묵 감지 · 긴 호흡용)</option>
+            </select>
+          </label>
           <div className="set-row">
             <label className="set-field">초기 잠수 관객 비율 {Math.round(draft.lurkRatio*100)}%
               <input type="range" min={0} max={0.9} step={0.05} value={draft.lurkRatio} aria-describedby="settings-help-lurkRatio"

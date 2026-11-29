@@ -223,8 +223,57 @@ export function buildUltralightInstructions(args = {}) {
   });
 }
 
-function trimViewerPacket(packet) {
+function compactChatHistoryRow(m) {
+  if (!m || typeof m !== 'object') return m;
+  return {
+    id: m.id,
+    time: m.time,
+    personaId: m.personaId,
+    name: m.name,
+    kind: m.kind,
+    text: m.text,
+    ...(m.advice ? { advice: true } : {}),
+    ...(m.donation ? { donation: m.donation } : {}),
+    ...(m.fictional ? { fictional: true } : {}),
+    ...(m.chatDriven ? { chatDriven: true } : {}),
+    ...(m.transcription ? { transcription: m.transcription } : {}),
+    ...(m.transcriptionCorrection ? { transcriptionCorrection: m.transcriptionCorrection } : {}),
+    ...(m.witnesses ? { witnesses: m.witnesses } : {}),
+  };
+}
+
+function compactConversationRhythm(value, chatIds) {
+  if (!value || typeof value !== 'object') return value;
+  const out = { turn: value.turn };
+  if (value.addressed) out.addressed = true;
+  if (value.ownRecent && value.ownRecent.messages > 0) out.ownRecent = value.ownRecent;
+  if (value.recentRoom && value.recentRoom.messages > 0) out.recentRoom = value.recentRoom;
+  if (Array.isArray(value.questionThreads) && value.questionThreads.length) {
+    out.questionThreads = value.questionThreads;
+  }
+  if (Array.isArray(value.styleFeedback) && value.styleFeedback.length) {
+    out.styleFeedback = value.styleFeedback;
+  }
+  if (Array.isArray(value.recentReactions) && value.recentReactions.length) {
+    const unique = value.recentReactions
+      .filter((r) => r && !chatIds.has(r.id))
+      .map(({ source: _source, ...rest }) => rest);
+    if (unique.length) out.recentReactions = unique;
+  }
+  if (Array.isArray(value.deliveredAdvice) && value.deliveredAdvice.length) {
+    out.deliveredAdvice = value.deliveredAdvice;
+  }
+  return out;
+}
+
+function trimViewerPacket(packet, { routineLive = false } = {}) {
   if (!packet || typeof packet !== 'object') return packet;
+  const chatIds = new Set();
+  if (routineLive && Array.isArray(packet.chatHistory)) {
+    for (const m of packet.chatHistory.slice(-15)) {
+      if (m?.id) chatIds.add(m.id);
+    }
+  }
   const out = {};
   for (const [key, value] of Object.entries(packet)) {
     if (key === 'speechStyle') continue;
@@ -248,9 +297,59 @@ function trimViewerPacket(packet) {
     if (key === 'playfulPushback' && value && value.allowed === false) {
       continue;
     }
+    if (routineLive && key === 'chatHistory' && Array.isArray(value)) {
+      out[key] = value.slice(-15).map(compactChatHistoryRow);
+      continue;
+    }
+    if (routineLive && key === 'chatAttention' && Array.isArray(value?.items) && value.items.length === 0) {
+      continue;
+    }
+    if (routineLive && key === 'conversationRhythm') {
+      out[key] = compactConversationRhythm(value, chatIds);
+      continue;
+    }
+    if (routineLive && key === 'watchTiming' && value && typeof value === 'object') {
+      const wt = { ...value };
+      if (wt.previousAnalysisAgeSeconds === null) delete wt.previousAnalysisAgeSeconds;
+      out[key] = wt;
+      continue;
+    }
     out[key] = value;
   }
   return out;
+}
+
+function trimAudienceMember(m) {
+  if (!m || typeof m !== 'object') return m;
+  const out = { ...m };
+  delete out.color;
+  delete out.note;
+  delete out.arrivalClip;
+  if (out.visits === 0) delete out.visits;
+  if (out.streak === 0) delete out.streak;
+  return out;
+}
+
+function trimAudienceForLive(audience, viewerContext) {
+  if (!audience || typeof audience !== 'object' || !audience.members) return audience;
+  const visibleIds = viewerContext ? new Set(Object.keys(viewerContext)) : null;
+  const eligibleIds = Array.isArray(audience.eligible) ? new Set(audience.eligible) : null;
+  const keep = (id) =>
+    (!visibleIds && !eligibleIds) || Boolean(visibleIds?.has(id) || eligibleIds?.has(id));
+  if (Array.isArray(audience.members)) {
+    return {
+      ...audience,
+      members: audience.members.filter((m) => m && keep(m.id)).map(trimAudienceMember),
+    };
+  }
+  return {
+    ...audience,
+    members: Object.fromEntries(
+      Object.entries(audience.members)
+        .filter(([id]) => keep(id))
+        .map(([id, m]) => [id, trimAudienceMember(m)]),
+    ),
+  };
 }
 
 function trimViewerKnowledge(vk) {
@@ -293,22 +392,30 @@ export function buildUltralightBriefing(args = {}, { liveSpeech = [], screenTime
   } = args;
 
   const isDailyNeutral = special?.kind === 'social-daily';
+  const routineLive = !special && !args.offStream && !isDailyNeutral;
   const compactContext = viewerContext
     ? Object.fromEntries(
-        Object.entries(viewerContext).map(([id, packet]) => [id, trimViewerPacket(packet)]),
+        Object.entries(viewerContext).map(([id, packet]) => [
+          id,
+          trimViewerPacket(packet, { routineLive }),
+        ]),
       )
     : undefined;
   const compactKnowledge = viewerKnowledge ? trimViewerKnowledge(viewerKnowledge) : undefined;
+  const compactAudience =
+    routineLive && audience && !isDailyNeutral
+      ? trimAudienceForLive(audience, compactContext)
+      : audience;
 
   const data = {
-    ...(audience && !isDailyNeutral ? { audience } : {}),
+    ...(compactAudience && !isDailyNeutral ? { audience: compactAudience } : {}),
     ...(knowledge ? { knowledge } : {}),
     ...(compactKnowledge ? { viewerKnowledge: compactKnowledge } : {}),
     ...(culture?.enabled ? { culture } : {}),
     ...(special ? { special } : {}),
     ...(compactContext
       ? { viewerContext: compactContext }
-      : { previous, chatHistory: history.slice(-35) }),
+      : { previous, chatHistory: history.slice(routineLive ? -15 : -35) }),
     ...(advicePolicy ? { advicePolicy } : {}),
     ...(ambient ? { ambient } : {}),
     ...(voiceCues ? { voiceCues } : {}),
