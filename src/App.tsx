@@ -1078,7 +1078,10 @@ export function App() {
                       </div>
                       <div className="compose-hint">
                         <span>
-                          <Shield size={12} /> {manager?.name} 관리 중
+                          <Shield size={12} />{' '}
+                          {state.running && state.busy && state.queued === 0
+                            ? `${manager?.name} 관리 중 · 관객 반응 중...`
+                            : `${manager?.name} 관리 중`}
                         </span>
                         <button
                           className="text-button"

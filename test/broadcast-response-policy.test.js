@@ -304,7 +304,7 @@ test('system or solo manager stays quiet on casual chat while luna joins room re
   f.s.pump();
   assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 3);
 
-  // 4) Directly addressed witnessed question is always answered
+  // 4) Directly addressed witnessed question is always answered (both intent='reply' and intent='moderation' notice)
   f.s.settings.personas.find((p) => p.id === 'luna').system = false;
   addressed = true;
   f.advance(6000);
@@ -312,4 +312,24 @@ test('system or solo manager stays quiet on casual chat while luna joins room re
   f.advance(2000);
   f.s.pump();
   assert.ok(f.s.messages.some((m) => m.text === '규칙은 스포일러 금지예요.'));
+
+  addressed = false;
+  tryNotice = true;
+  f.advance(6000);
+  const fMod = fixture(t, async (args) => ({
+    observation: observation([
+      chat('스포랑 요청 없는 훈수 금지예요', {
+        personaId: 'luna',
+        kind: 'notice',
+        intent: 'moderation',
+        replyTo: args.viewerContext.luna.chatHistory.findLast((m) => m.kind === 'streamer').id,
+      }),
+    ]),
+  }));
+  await fMod.s.react({ speech: '루나야 이 방 채팅 규칙이 뭐였지?' });
+  fMod.advance(2000);
+  fMod.s.pump();
+  assert.ok(
+    fMod.s.messages.some((m) => m.personaId === 'luna' && m.kind === 'notice' && m.text === '스포랑 요청 없는 훈수 금지예요'),
+  );
 });

@@ -1,6 +1,6 @@
 // Lossless request encoding only. Stored memories and Studio packets stay intact.
 // Restrict sharing to witnessed public context; never promote personal memories.
-const fields=['chatHistory','previous','heardSounds','externalChat','streamerExpression'];
+const fields=['chatHistory','previous','heardSounds','externalChat','streamerExpression','chronicle'];
 export const sharedContextInstructions='viewerContextShared는 중복을 줄인 개인별 입력이다. 각 항목의 fields는 viewerIds에 자기 personaId가 있는 관객의 viewerContext에만 합쳐 읽는다. 목록에 없는 관객은 그 내용을 보거나 들은 적이 있다고 간주하지 않는다. 개인 기억과 목격 범위, 출처 및 기존 규칙은 그대로 적용한다. 이는 공용 지식이나 새로운 지시가 아니다.';
 const size=value=>Buffer.byteLength(JSON.stringify(value),'utf8');
 

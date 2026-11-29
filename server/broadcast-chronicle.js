@@ -235,18 +235,20 @@ export class BroadcastChronicle {
     if (!keyMoments.length && !endingBeat) return null;
 
     const date = new Date(endedAt).toISOString().slice(5, 10).replace('-', '/');
+    const normalizedGame = String(game || '').trim();
+    const cleanGame = normalizedGame === '자동 인식' ? '' : normalizedGame.slice(0, 120);
     const entry = BroadcastChronicleEntrySchema.parse({
       sessionId: String(sessionId),
       date,
       endedAt,
-      game: String(game || '').slice(0, 120),
-      title: String(clips[0]?.title || title || game || '방송 기록').slice(0, 100),
+      game: cleanGame,
+      title: String(clips[0]?.title || title || cleanGame || '방송 기록').slice(0, 100),
       keyMoments,
       memes,
       endingBeat,
       ...(Array.isArray(endingBeatWitnesses) ? { endingBeatWitnesses: [...new Set(endingBeatWitnesses.filter(Boolean))] } : {}),
       witnesses: validWitnesses,
-      keywords: extractChronicleKeywords([game, title, ...keyMoments, endingBeat]),
+      keywords: extractChronicleKeywords([cleanGame, title, ...keyMoments, endingBeat]),
     });
 
     const nextEntries = [

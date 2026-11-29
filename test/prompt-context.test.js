@@ -40,11 +40,14 @@ test('short packets and single viewers keep original encoding without overhead',
   }
 });
 test('provider opt-in keeps all other payload fields and instructions; debug replacement preserves original contract',()=>{
-  const args=input(),plain=new OpenAIProvider({}).payload(args),provider=new OpenAIProvider({BACKSEAT_SHARED_VIEWER_CONTEXT:'1'}),compact=provider.payload(args);
+  const args=input(),plain=new OpenAIProvider({BACKSEAT_SHARED_VIEWER_CONTEXT:'0'}).payload(args),provider=new OpenAIProvider({}),compact=provider.payload(args);
   assert.deepEqual(expand(JSON.parse(compact.input[0].content[0].text)),JSON.parse(plain.input[0].content[0].text));
   assert.ok(compact.instructions.startsWith(plain.instructions));assert.deepEqual(compact.text,plain.text);
   assert.equal(compact.max_output_tokens,plain.max_output_tokens);
   assert.deepEqual(provider.payload({...args,debugPrompt:{enabled:true,mode:'replace',prompt:'custom'}}).input,plain.input);
+  const legacyOptIn=new OpenAIProvider({BACKSEAT_PIPELINE:'legacy',BACKSEAT_SHARED_VIEWER_CONTEXT:'1'}).payload(args);
+  const legacyPlain=new OpenAIProvider({BACKSEAT_PIPELINE:'legacy'}).payload(args);
+  assert.deepEqual(expand(JSON.parse(legacyOptIn.input[0].content[0].text)),JSON.parse(legacyPlain.input[0].content[0].text));
 });
 test('qualified Codex path enables sharing by default and supports explicit rollback',()=>{
   const args=input();

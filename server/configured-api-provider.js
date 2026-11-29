@@ -1,6 +1,11 @@
 import { OpenAIProvider } from './provider.js';
 import { Observation } from './schema.js';
 import { RoutedProvider } from './provider-routing.js';
+import {
+  createMessageStreamExtractor,
+  isEventStreamResponse,
+  readSseJsonStream,
+} from './stream-messages.js';
 
 // A protocol adapter, not a vendor/model catalogue. Credentials belong to this
 // connection instance and are never inherited from a different API endpoint.
@@ -26,7 +31,7 @@ export class ConfiguredApiProvider extends OpenAIProvider {
       webSearch: this.config.webSearch,
     };
   }
-  async request(path, body, signal, multipart = false) {
+  async request(path, body, signal, multipart = false, streamHandler = null) {
     if (!this.status().configured)
       throw Object.assign(Error('이 연결의 API 키를 입력하세요.'), { code: 'auth' });
     let response;
@@ -60,6 +65,9 @@ export class ConfiguredApiProvider extends OpenAIProvider {
                   : 'request',
       });
     }
+    if (streamHandler && isEventStreamResponse(response)) {
+      return streamHandler(response);
+    }
     const reader = response.body.getReader();
     let size = 0;
     const chunks = [];
@@ -90,10 +98,16 @@ export class ConfiguredApiProvider extends OpenAIProvider {
     if (this.config.protocol === 'responses') return super.react(args, signal);
     const payload = this.payload(args),
       { type, ...schema } = payload.text.format;
+    const isReplace = Boolean(args?.debugPrompt?.enabled && args.debugPrompt.mode === 'replace');
+    const wantStream =
+      typeof args?.onStreamMessage === 'function' &&
+      this.pipelineMode === 'ultralight' &&
+      !isReplace;
     const result = await this.request(
       'chat/completions',
       {
         model: this.model,
+        ...(wantStream ? { stream: true } : {}),
         messages: [
           { role: 'system', content: payload.instructions },
           ...payload.input.map((m) => ({
@@ -110,6 +124,28 @@ export class ConfiguredApiProvider extends OpenAIProvider {
         ...(this.config.effort ? { reasoning_effort: this.config.effort } : {}),
       },
       signal,
+      false,
+      wantStream
+        ? async (response) => {
+            const extractor = createMessageStreamExtractor(args.onStreamMessage);
+            let content = '';
+            let finishReason = 'stop';
+            let usage = null;
+            await readSseJsonStream(response, (ev) => {
+              const choice = ev.choices?.[0];
+              if (typeof choice?.delta?.content === 'string') {
+                content += choice.delta.content;
+                extractor.push(choice.delta.content);
+              }
+              if (choice?.finish_reason) finishReason = choice.finish_reason;
+              if (ev.usage) usage = ev.usage;
+            });
+            return {
+              choices: [{ finish_reason: finishReason, message: { content } }],
+              usage,
+            };
+          }
+        : null,
     );
     args.onAiUsage?.(result.usage);
     if (result.choices?.[0]?.finish_reason !== 'stop')
