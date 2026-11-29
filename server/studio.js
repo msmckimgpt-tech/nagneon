@@ -89,6 +89,7 @@ export class Studio extends EventEmitter {
     this.reactions = new ReactionDiagnostics(now, (row) => this.trace.reaction(row));
     this.inputLatency = new InputLatency(now);
     this.resetCounters();
+    this.immediatePump = null;
     this.timer = setInterval(() => this.pump(), 100);
     this.timer.unref();
     this.world = world;
@@ -442,6 +443,10 @@ export class Studio extends EventEmitter {
     this.busy = false;
     this.audioBusy = false;
     this.queue = [];
+    if (this.immediatePump) {
+      clearTimeout(this.immediatePump);
+      this.immediatePump = null;
+    }
     this.speechInbox.clear();
     this.knowledge.lastSeen = null;
     this.ambient?.reset();
@@ -839,7 +844,16 @@ export class Studio extends EventEmitter {
     this.queue.push(queued);
     this.trace.queued(queued);
     state.admittedCount++;
+    if (queued.due <= this.now()) this.scheduleImmediatePump();
     return true;
+  }
+  scheduleImmediatePump() {
+    if (!this.running || this.immediatePump || !this.timer || this.timer._destroyed) return;
+    this.immediatePump = setTimeout(() => {
+      this.immediatePump = null;
+      if (this.running) this.pump();
+    }, 0);
+    this.immediatePump.unref?.();
   }
   tickAudience() {
     if (this.settings.mode !== 'live') return;
@@ -1012,7 +1026,8 @@ export class Studio extends EventEmitter {
       !speech
     )
       return { skipped: 'interval' };
-    if (speech && this.now() - this.lastRequest < 2000) return { skipped: 'interval' };
+    const minSpeechInterval = this.settings.speechLatencyMode === 'balanced' ? 2000 : 800;
+    if (speech && this.now() - this.lastRequest < minSpeechInterval) return { skipped: 'interval' };
     const epoch = this.epoch;
     const prepared = this.prepareReactionViewing({ image, video, speech, annotationOnly });
     if (prepared.annotationOnly) return { ok: true, nonSpeech: true };

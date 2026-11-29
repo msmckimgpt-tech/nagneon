@@ -21,6 +21,7 @@ export const defaults = {
   communityActivityEnabled: true,
   memesEnabled: true, cultureDomains: [],
   speechDevice: 'gpu',
+  speechLatencyMode: 'fast',
   contextualTranscription: true,
   crowdStyle: 'cozy',
   chatTone: 'spicy',

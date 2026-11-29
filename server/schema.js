@@ -15,6 +15,7 @@ export const Settings = z.object({
   memesEnabled:z.boolean().default(true),
   cultureDomains:z.array(z.string().max(300).transform((v,ctx)=>{try{return domainOrigin(v);}catch{ctx.addIssue({code:'custom',message:'공개 HTTPS 커뮤니티 도메인을 입력하세요.'});return z.NEVER;}})).max(5).default([]).refine(v=>new Set(v).size===v.length,'도메인이 중복됩니다.'),
   speechDevice:z.enum(['gpu','cpu']).default('gpu'),
+  speechLatencyMode:z.enum(['balanced','fast']).default('fast'),
   contextualTranscription:z.boolean().default(true),
   streamerStyle: z.string().max(2000).default('친근한 채팅, 요청할 때만 훈수'), adviceMode: z.enum(['on-request','always','never']).default('on-request'),
   webSearch: z.boolean().default(false), mistakenAdvice: z.number().min(0).max(1).default(0), attentionSeeking: z.number().min(0).max(1).default(0),

@@ -495,6 +495,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
         remote: prepared.nativeAudio === true,
         signal: preparation.signal,
         track: stream.getAudioTracks()[0],
+        speechLatencyMode: stateRef.current.settings.speechLatencyMode || 'fast',
         onLevel: (value) => setLevel(value),
         attachScreen: (capture) => {
           capture.screen = temporal.current.speechWindow(capture.startedAt, capture.endedAt);
@@ -692,7 +693,14 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
         if (result.ok || ['unchanged-input', 'stale-screen'].includes(result.skipped || '')) {
           answeredVersion = requestSpeechVersion;
           nextAttemptAt = requestedAt + current.settings.intervalSeconds * 1000;
-        } else nextAttemptAt = Date.now() + 1500;
+        } else {
+          const pendingSpeechRetry =
+            speechVersion +
+              (stateRef.current?.nativeAudio?.applied || 0) +
+              (stateRef.current?.subscriptionSound?.applied || 0) >
+            answeredVersion;
+          nextAttemptAt = Date.now() + (pendingSpeechRetry ? 500 : 1500);
+        }
         if (result.transcriptionNeedsReview && !disposed)
           errorRef.current('음성을 확실하게 이해하지 못했어요. 마지막 말을 다시 들려주세요.');
       } catch (e) {

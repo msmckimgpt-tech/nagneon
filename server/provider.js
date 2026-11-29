@@ -12,6 +12,51 @@ import {broadcastChatInstructions,audioEvidenceInstructions,broadcastChatSchema}
 import {buildUltralightBriefing,buildUltralightInstructions,resolvePipelineMode} from './ultralight-prompt.js';
 import {selectUltralightContract} from './ultralight-schema.js';
 import {createMessageStreamExtractor,isEventStreamResponse,readSseJsonStream} from './stream-messages.js';
+import audienceModels from '../shared/audience-models.json' with { type: 'json' };
+
+const EFFORT_RANK=['none','minimal','low','medium','high','xhigh','max'];
+export function resolveAdaptiveEffort({model,configuredEffort,args,pipelineMode='ultralight',env=process.env}={}){
+  if(!configuredEffort)return configuredEffort;
+  const isReplace=Boolean(args?.debugPrompt?.enabled&&args.debugPrompt.mode==='replace');
+  if(pipelineMode!=='ultralight'||env?.BACKSEAT_ADAPTIVE_EFFORT==='0'||isReplace)return configuredEffort;
+  if(args?.adviceRequested||args?.special||args?.offStream||args?.cultureSource)return configuredEffort;
+  const configuredRank=EFFORT_RANK.indexOf(configuredEffort);
+  if(configuredRank<0)return configuredEffort;
+  const entry=audienceModels.models.find(m=>m.id===model);
+  const override=env?.BACKSEAT_ROUTINE_EFFORT;
+  if(override&&EFFORT_RANK.includes(override)&&(!entry||entry.efforts.includes(override)))return override;
+  if(entry){
+    const allowed=entry.efforts.map(e=>EFFORT_RANK.indexOf(e)).filter(r=>r>=0&&r<=configuredRank).sort((a,b)=>a-b);
+    return allowed.length?EFFORT_RANK[allowed[0]]:configuredEffort;
+  }
+  const fastCustom=/(?:flash|mini|luna|sol|gemini-3|gemini-4)/i.test(model||'')&&!/astra|6\.1-sol/i.test(model||'');
+  const targetRank=fastCustom?0:Math.min(configuredRank,2);
+  return EFFORT_RANK[Math.min(configuredRank,targetRank)];
+}
+
+function selectVoicePriorityFrames(frames,screenTimeline){
+  if(!Array.isArray(frames)||frames.length<=2)return {frames,screenTimeline};
+  const lastIdx=frames.length-1;
+  const allSameImage=frames.every(f=>f.image===frames[lastIdx].image);
+  if(allSameImage){
+    const chosen=[lastIdx];
+    const nextTimeline=screenTimeline&&Array.isArray(screenTimeline.frames)?{
+      ...screenTimeline,
+      frames:[screenTimeline.frames[lastIdx]].filter(Boolean).map((f,i)=>({...f,index:i+1}))
+    }:screenTimeline;
+    return {frames:[frames[lastIdx]],screenTimeline:nextTimeline};
+  }
+  let bestIdx=0;
+  for(let i=frames.length-2;i>=0;i--){
+    if(frames[i].image!==frames[lastIdx].image){bestIdx=i;break;}
+  }
+  const chosen=bestIdx===lastIdx?[lastIdx]:[bestIdx,lastIdx];
+  const nextTimeline=screenTimeline&&Array.isArray(screenTimeline.frames)?{
+    ...screenTimeline,
+    frames:chosen.map((origIdx,i)=>screenTimeline.frames[origIdx]?{...screenTimeline.frames[origIdx],index:i+1}:null).filter(Boolean)
+  }:screenTimeline;
+  return {frames:chosen.map(i=>frames[i]),screenTimeline:nextTimeline};
+}
 
 export const format = {
   type: 'json_schema', name: 'audience_reaction', strict: true,
@@ -29,6 +74,7 @@ export const format = {
 };
 export class OpenAIProvider {
   constructor(env=process.env, fetcher=fetch) {
+    this.env=env;
     this.pipelineMode=resolvePipelineMode(env);
     this.sharedViewerContext=this.pipelineMode==='ultralight'?env.BACKSEAT_SHARED_VIEWER_CONTEXT!=='0':env.BACKSEAT_SHARED_VIEWER_CONTEXT==='1';
     this.contextualMediaInstructions=env.BACKSEAT_CONTEXTUAL_MEDIA_INSTRUCTIONS!=='0';
@@ -52,6 +98,7 @@ export class OpenAIProvider {
       for(const member of Object.values(audience?.members||{}))if(member&&typeof member==='object'){delete member.note;delete member.arrivalClip;}
       const contract=selectUltralightContract(args);
       const responseFormat=isReplace?format:{type:'json_schema',name:contract.name,strict:true,schema:contract.schema};
+      const effectiveEffort=resolveAdaptiveEffort({model:this.model,configuredEffort:this.effort,args,pipelineMode:this.pipelineMode,env:this.env});
       if(cultureSource){
         const instructions=resolveDebugPrompt(buildUltralightInstructions(args),debugPrompt);
         return {
@@ -64,9 +111,11 @@ export class OpenAIProvider {
           text:{format:responseFormat}
         };
       }
-      const currentImages=frames.length?frames.map(f=>f.image):image?[image]:[];
+      const voicePriority=Boolean(speech?.trim())&&settings?.speechLatencyMode!=='balanced'&&!adviceRequested&&!special&&!offStream&&!isReplace&&frames.length>2;
+      const picked=voicePriority?selectVoicePriorityFrames(frames,screenTimeline):{frames,screenTimeline};
+      const currentImages=picked.frames.length?picked.frames.map(f=>f.image):image?[image]:[];
       const historical=speechAttachments(liveSpeech);
-      let nextTimeline=screenTimeline;
+      let nextTimeline=picked.screenTimeline;
       if(nextTimeline&&historical.images.length)nextTimeline={...nextTimeline,frames:nextTimeline.frames.map(f=>({...f,index:f.index+historical.images.length}))};
       const images=[...historical.images,...currentImages];
       const data=buildUltralightBriefing({...args,audience,history},{liveSpeech:historical.liveSpeech,screenTimeline:nextTimeline,hasImage:images.length>0});
@@ -76,7 +125,7 @@ export class OpenAIProvider {
       const instructions=buildUltralightInstructions({...args,audience,liveSpeech:historical.liveSpeech,screenTimeline:nextTimeline});
       return {
         model:this.model,
-        reasoning:{effort:this.effort},
+        reasoning:{effort:effectiveEffort},
         store:false,
         instructions:resolveDebugPrompt(instructions+(encoded.instructions?'\n'+encoded.instructions:''),debugPrompt),
         input:[{role:'user',content}],

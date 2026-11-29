@@ -39,6 +39,7 @@ export type DiscoverySettings = {
 export type Settings = {
   overlayMode: 'private' | 'public';
   speechDevice: 'gpu' | 'cpu';
+  speechLatencyMode?: 'balanced' | 'fast';
   communityActivityEnabled: boolean;
   contextualTranscription: boolean;
   showStreamerMessages: boolean;

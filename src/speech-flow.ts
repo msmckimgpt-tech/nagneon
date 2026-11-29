@@ -1,18 +1,22 @@
 import {runSpeechOperation} from './speech-operation.ts';
 
 // Pure capture/queue policy, shared by the renderer and deterministic tests.
-export const VOICE_MAX_MS=6000,VOICE_SILENCE_MS=450;
+export const VOICE_MAX_MS=6000,VOICE_SILENCE_MS=450,VOICE_FAST_SILENCE_MS=300,VOICE_FAST_MIN_ELAPSED_MS=500;
 export const SPEECH_QUEUE_TIMEOUT_MS=180000,SPEECH_DELIVERY_TIMEOUT_MS=15000;
+export type SpeechLatencyMode='balanced'|'fast';
+export function voiceBoundaryOptions(mode?:SpeechLatencyMode){
+  return mode==='fast'?{silenceMs:VOICE_FAST_SILENCE_MS,minElapsedMs:VOICE_FAST_MIN_ELAPSED_MS}:{silenceMs:VOICE_SILENCE_MS,minElapsedMs:700};
+}
 export type SpeechCapture={startedAt:number;endedAt:number;screen?:import('./temporal-frames').VideoWindow};
 export class VoiceBoundary {
-  startedAt:number;lastAt:number;lastVoiceAt:number;voicedMs=0;firstVoiceAt:number|null=null;
-  constructor(at:number){this.startedAt=at;this.lastAt=at;this.lastVoiceAt=at;}
+  startedAt:number;lastAt:number;lastVoiceAt:number;voicedMs=0;firstVoiceAt:number|null=null;silenceMs:number;minElapsedMs:number;
+  constructor(at:number,options?:{silenceMs?:number;minElapsedMs?:number}){this.startedAt=at;this.lastAt=at;this.lastVoiceAt=at;this.silenceMs=options?.silenceMs??VOICE_SILENCE_MS;this.minElapsedMs=options?.minElapsedMs??700;}
   sample(rms:number,at:number):'speech-end'|'limit'|'idle'|null{
     const dt=Math.min(200,Math.max(0,at-this.lastAt));this.lastAt=at;
     if(Number.isFinite(rms)&&rms>0.012){this.firstVoiceAt??=at-dt;this.voicedMs+=dt;this.lastVoiceAt=at;}
     const elapsed=at-this.startedAt;
     if(elapsed>=VOICE_MAX_MS)return 'limit';
-    if(this.voicedMs>=200&&elapsed>=700&&at-this.lastVoiceAt>=VOICE_SILENCE_MS)return 'speech-end';
+    if(this.voicedMs>=200&&elapsed>=this.minElapsedMs&&at-this.lastVoiceAt>=this.silenceMs)return 'speech-end';
     if(this.voicedMs<200&&elapsed>=3000)return 'idle';
     return null;
   }

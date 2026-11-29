@@ -1,4 +1,4 @@
-import {VoiceBoundary,VOICE_MAX_MS,type SpeechCapture} from './speech-flow.ts';
+import {VoiceBoundary,VOICE_MAX_MS,voiceBoundaryOptions,type SpeechCapture,type SpeechLatencyMode} from './speech-flow.ts';
 
 type TimerHandle=ReturnType<typeof globalThis.setTimeout>;
 type RecorderClock={
@@ -31,10 +31,12 @@ export function startMicrophoneRecorder(options:{
   attachScreen?:(capture:SpeechCapture)=>void;
   onFailure:(error:Error)=>void;
   stopEventTimeoutMs?:number;
+  speechLatencyMode?:SpeechLatencyMode;
   recorderFactory?:(stream:MediaStream,mimeType:string)=>MediaRecorder;
   clock?:RecorderClock;
 }){
   const clock=options.clock??defaultClock,stopEventTimeoutMs=options.stopEventTimeoutMs??2000;
+  const boundaryOptions=voiceBoundaryOptions(options.speechLatencyMode);
   const recorderFactory=options.recorderFactory??((stream,mimeType)=>new MediaRecorder(stream,{mimeType}));
   let disposed=false,current:MediaRecorder|null=null,disposeSegment=()=>{};
 
@@ -49,7 +51,7 @@ export function startMicrophoneRecorder(options:{
     if(disposed||!options.active())return;
     const rec=recorderFactory(options.stream,options.mimeType);
     current=rec;
-    const parts:BlobPart[]=[],boundary=new VoiceBoundary(clock.now()),wallStartedAt=clock.wallNow(),samples=new Float32Array(options.analyser.fftSize);
+    const parts:BlobPart[]=[],boundary=new VoiceBoundary(clock.now(),boundaryOptions),wallStartedAt=clock.wallNow(),samples=new Float32Array(options.analyser.fftSize);
     let finalized=false,stopRequested=false,meter:TimerHandle|undefined,cap:TimerHandle|undefined,stopWatch:TimerHandle|undefined;
     const clearTimers=()=>{
       if(meter!==undefined){clock.clearInterval(meter);meter=undefined;}

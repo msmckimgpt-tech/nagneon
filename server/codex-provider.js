@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { OpenAIProvider } from './provider.js';
 import { Observation } from './schema.js';
+import { createMessageStreamExtractor } from './stream-messages.js';
 
 export function codexFailure(text=''){
   if(/rate.?limit|usage.?limit|quota|usage cap|too many requests|credits/i.test(text))return 'usage';
@@ -58,8 +59,11 @@ export class CodexProvider extends OpenAIProvider {
     const dir=await mkdtemp(join(tmpdir(),'backseat-'));const schema=join(dir,'response.json');const output=join(dir,'result.json');
     try{
       const payload=this.payload(args);
+      const effectiveEffort=payload.reasoning?.effort||this.effort;
+      const isReplace=Boolean(args?.debugPrompt?.enabled&&args.debugPrompt.mode==='replace');
+      const extractor=typeof args?.onStreamMessage==='function'&&this.pipelineMode==='ultralight'&&!isReplace?createMessageStreamExtractor(args.onStreamMessage):null;
       await writeFile(schema,JSON.stringify(payload.text.format.schema));
-      const command=['exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','-C',dir,'--model',this.model,'-c',`model_reasoning_effort="${this.effort}"`,'-c','approval_policy="never"','-c',`web_search="${args.settings.webSearch&&args.adviceRequested?'live':'disabled'}"`,'-c','project_doc_max_bytes=0','--output-schema',schema,'--output-last-message',output,'--json'];
+      const command=['exec','--ignore-user-config','--ephemeral','--skip-git-repo-check','--sandbox','read-only','-C',dir,'--model',this.model,'-c',`model_reasoning_effort="${effectiveEffort}"`,'-c','approval_policy="never"','-c',`web_search="${args.settings.webSearch&&args.adviceRequested?'live':'disabled'}"`,'-c','project_doc_max_bytes=0','--output-schema',schema,'--output-last-message',output,'--json'];
       if(this.minimalSkillContext)command.push('-c','skills.max_context_tokens=1');
       // Official per-invocation base-instruction override avoids a coding assistant
       // preamble in this audience application. No user/global configuration changes.
@@ -69,6 +73,7 @@ export class CodexProvider extends OpenAIProvider {
       for(const [i,entry] of images.entries()){const image=entry.image_url;const path=join(dir,`frame-${i+1}.${image.startsWith('data:image/png')?'png':'jpg'}`);await writeFile(path,Buffer.from(image.split(',')[1],'base64'));command.push('--image',path);}
       command.push('-');
       const prompt=(this.compactInstructions?'':payload.instructions+'\nReturn only the requested JSON. Do not inspect files. Only use web search if explicitly permitted above.\n')+payload.input[0].content[0].text;
+      let sawDelta=false;
       const usage=await new Promise((resolve,reject)=>{
         const child=this.spawn(this.bin,command,{windowsHide:true,cwd:dir,stdio:['pipe','pipe','pipe'],env:this.env});let buffer='',usage={},done=false,terminationError=null,killDeadline,failureKind='unknown';
         const finish=(error)=>{if(done)return;done=true;clearTimeout(timer);clearTimeout(killDeadline);signal.removeEventListener('abort',abort);error?reject(error):resolve(usage);};
@@ -76,7 +81,7 @@ export class CodexProvider extends OpenAIProvider {
         const abort=()=>terminate(new Error('관객 응답을 취소했습니다.'));
         const timer=setTimeout(()=>terminate(new Error('구독 모델 응답이 90초를 초과했습니다.')),90000);
         child.on('error',()=>finish(new Error('Codex 실행 실패. 설치 경로와 로그인 상태를 확인하세요.')));
-        child.stdout.on('data',chunk=>{buffer+=chunk;let n;while((n=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,n);buffer=buffer.slice(n+1);try{const event=JSON.parse(line);if(event.type==='turn.completed'){const u=event.usage||{};usage={input_tokens:u.input_tokens,cached_input_tokens:u.cached_input_tokens,output_tokens:u.output_tokens,total_tokens:Number.isFinite(u.input_tokens)&&Number.isFinite(u.output_tokens)?u.input_tokens+u.output_tokens:undefined};args.onAiUsage?.(Object.keys(u).length?usage:null);}else if(['error','turn.failed'].includes(event.type)){const kind=codexFailure(String(event.message||event.error?.message||'').slice(0,8192));if(kind!=='unknown')failureKind=kind;}}catch{}}if(buffer.length>1_000_000)buffer='';});
+        child.stdout.on('data',chunk=>{buffer+=chunk;let n;while((n=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,n);buffer=buffer.slice(n+1);try{const event=JSON.parse(line);if(extractor){if(['item.agent_message.delta','agent_message_delta','response.output_text.delta'].includes(event.type)||(event.type==='item.updated'&&event.item?.type==='agent_message'&&typeof event.delta==='string')){const delta=typeof event.delta==='string'?event.delta:typeof event.text==='string'?event.text:'';if(delta){sawDelta=true;extractor.push(delta);}}else if(event.type==='item.completed'&&event.item?.type==='agent_message'&&typeof event.item.text==='string'&&!sawDelta){extractor.push(event.item.text);}}if(event.type==='turn.completed'){const u=event.usage||{};usage={input_tokens:u.input_tokens,cached_input_tokens:u.cached_input_tokens,output_tokens:u.output_tokens,total_tokens:Number.isFinite(u.input_tokens)&&Number.isFinite(u.output_tokens)?u.input_tokens+u.output_tokens:undefined};args.onAiUsage?.(Object.keys(u).length?usage:null);}else if(['error','turn.failed'].includes(event.type)){const kind=codexFailure(String(event.message||event.error?.message||'').slice(0,8192));if(kind!=='unknown')failureKind=kind;}}catch{}}if(buffer.length>1_000_000)buffer='';});
         child.stderr.on('data',chunk=>{const kind=codexFailure(String(chunk).slice(0,8192));if(kind!=='unknown')failureKind=kind;}); // Never expose raw account diagnostics.
         child.on('close',code=>finish(terminationError || (code===0?null:Object.assign(new Error(failureMessages[failureKind]),{code:failureKind}))));
         child.stdin.on('error',()=>{});signal.addEventListener('abort',abort,{once:true});if(signal.aborted){abort();return;}child.stdin.end(prompt);
