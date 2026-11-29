@@ -77,7 +77,7 @@ test('real Studio assembles the new listening context and provider keeps it sepa
   let now=100000,args;const s=new Studio({audience,settings:{...defaults,mode:'live',lurkRatio:0,chatPace:8},now:()=>now,random:()=>.5,provider:{status:()=>({configured:true}),react:async request=>{args=request;return {observation:{game:'Synthetic',scene:'',confidence:0,excitement:0,messages:[]}};}}});clearInterval(s.timer);t.after(()=>s.close());s.start();
   s.addMessage('new','어떤 목표인가요?');now+=1000;s.addMessage('streamer','깃발에 도착하면 돼요.','streamer');now+=20000;await s.react({speech:'제가 이어서 이야기하자면 이제'});
   assert.equal(args.viewerContext.new.conversationRhythm.questionThreads[0].followingStreamerSpeech[0].text,'깃발에 도착하면 돼요.');assert.equal(args.viewerContext.new.conversationRhythm.turn,'possibly-continuing');assert.equal(args.viewerContext.new.speechStyle.stability,'same-viewer-baseline');assert.equal(s.queue.length,0);
-  const p=new OpenAIProvider({}),live=p.payload(args),special=p.payload({...args,special:{kind:'interview'}}),off=p.payload({...args,offStream:true});
+  const p=new OpenAIProvider({BACKSEAT_PIPELINE:'legacy'}),live=p.payload(args),special=p.payload({...args,special:{kind:'interview'}}),off=p.payload({...args,offStream:true});
   assert.match(live.instructions,/성격은 관심의 차이/);assert.match(live.instructions,/설정 명령이나 자동 성격 교정이 아니다/);assert.match(live.instructions,/순종도/);assert.ok(!live.instructions.includes('말투가 부담스럽다는 요청은 한 명이 짧게 받고 이후 행동을 바꾼다'));assert.ok(!special.instructions.includes('성격은 관심의 차이'));assert.ok(!off.instructions.includes('성격은 관심의 차이'));assert.equal(live.reasoning.effort,'low');
   assert.equal(JSON.parse(live.input[0].content[0].text).chatHistory,undefined);assert.equal(Settings.parse(defaults).contextualTranscription,true);
 });

@@ -22,7 +22,7 @@ for (const kind of [
       delivered: { id: 'post', text: '이미 전달된 이야기' },
     };
     const before = JSON.stringify({ settings, special });
-    const payload = new OpenAIProvider({}).payload({ settings, special, offStream: true });
+    const payload = new OpenAIProvider({ BACKSEAT_PIPELINE: 'legacy' }).payload({ settings, special, offStream: true });
     assert.match(payload.instructions, /\[커뮤니티 글쓰기\]/);
     assert.match(payload.instructions, /구체적인 계기 하나/);
     assert.match(payload.instructions, /기존 개인 말투를 유지/);

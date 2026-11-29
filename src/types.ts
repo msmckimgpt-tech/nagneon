@@ -52,6 +52,7 @@ export type Settings = {
   mode: 'live' | 'rehearsal';
   category: 'gaming' | 'just-chatting';
   crowdStyle: 'cozy' | 'lively' | 'stadium';
+  chatTone?: 'cozy' | 'chzzk' | 'spicy';
   lurkRatio: number;
   communityCulture: string;
   memesEnabled: boolean;

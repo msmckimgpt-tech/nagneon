@@ -5,8 +5,8 @@ import { defaults } from '../shared/defaults.js';
 import { temporalInstructions } from '../server/temporal-video.js';
 import { speechScreenInstructions } from '../server/speech-screen.js';
 
-const provider = new OpenAIProvider({});
-const legacy = new OpenAIProvider({ BACKSEAT_CONTEXTUAL_MEDIA_INSTRUCTIONS: '0' });
+const provider = new OpenAIProvider({ BACKSEAT_PIPELINE: 'legacy' });
+const legacy = new OpenAIProvider({ BACKSEAT_PIPELINE: 'legacy', BACKSEAT_CONTEXTUAL_MEDIA_INSTRUCTIONS: '0' });
 const base = { settings: defaults, history: [], speech: '오늘은 이야기만 하자.' };
 
 test('text-only requests omit unused media rules while preserving input, output and evidence boundaries', () => {

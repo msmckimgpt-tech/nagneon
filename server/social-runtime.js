@@ -669,22 +669,41 @@ export class SocialRuntime {
         m.personaId === target.viewer.id &&
         m.kind === 'chat' &&
         !m.spoiler &&
-        !m.meme &&
+        !(m.meme && !s.settings.memesEnabled) &&
         !s.settings.blockedWords.some((w) => normalize(m.text).includes(normalize(w))),
     );
+    const postDraft =
+      !birth && !thread && observation.post?.body?.trim()
+        ? {
+            title: (observation.post.title || observation.post.body.split('\n')[0]).trim().slice(0, 70),
+            text: observation.post.body.trim().slice(0, 600),
+          }
+        : null;
+    const validPostDraft =
+      postDraft &&
+      !s.settings.blockedWords.some(
+        (w) => normalize(postDraft.title).includes(normalize(w)) || normalize(postDraft.text).includes(normalize(w)),
+      )
+        ? postDraft
+        : null;
+    const resolvedPost = validPostDraft
+      ? validPostDraft
+      : message
+        ? { title: message.text.split('\n')[0].slice(0, 70), text: message.text }
+        : null;
     if (birth && !observation.arrival)
       throw Error('커뮤니티 주민을 구성하지 못했습니다. 잠시 뒤 다시 시도합니다.');
     let applied = 'no-post',
       generated = null;
     const duplicate =
-      message &&
+      resolvedPost &&
       !thread &&
       this.data().threads.some(
         (t) =>
-          this.visible(t) && s.now() - t.at < 86400000 && similarSocialText(t.text, message.text),
+          this.visible(t) && s.now() - t.at < 86400000 && similarSocialText(t.text, resolvedPost.text),
       );
     if (
-      message &&
+      resolvedPost &&
       !duplicate &&
       !thread &&
       target.kind === 'social-daily' &&
@@ -787,7 +806,7 @@ export class SocialRuntime {
             source,
           });
           applied = 'read-only';
-        } else if (message && !duplicate) {
+        } else if (resolvedPost && !duplicate) {
           const attachment = generated || this.sharedClip(source, resident.persona.id);
           next.threads.push({
             id: randomUUID(),
@@ -795,8 +814,8 @@ export class SocialRuntime {
             topicId: topic.id,
             residentId: resident.id,
             kind: source ? 'mention' : 'daily',
-            title: message.text.split('\n')[0].slice(0, 70),
-            text: message.text,
+            title: resolvedPost.title,
+            text: resolvedPost.text,
             at: now,
             source: source || null,
             ...(attachment ? { attachments: [attachment] } : {}),

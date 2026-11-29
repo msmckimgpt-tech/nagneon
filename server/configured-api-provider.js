@@ -116,7 +116,7 @@ export class ConfiguredApiProvider extends OpenAIProvider {
       throw Error('AI 응답이 완료되지 않았습니다.');
     try {
       return {
-        observation: Observation.parse(JSON.parse(result.choices[0].message.content)),
+        observation: this.parseObservation(JSON.parse(result.choices[0].message.content), args),
         usage: {
           ...result.usage,
           input_tokens: result.usage?.prompt_tokens,

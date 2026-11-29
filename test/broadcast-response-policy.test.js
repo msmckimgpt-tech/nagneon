@@ -246,24 +246,66 @@ test('deleting the source while an answer is generating prevents later delivery'
   assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected.cleared, 1);
 });
 
-test('manager stays quiet without a role and answers a directly addressed witnessed question', async (t) => {
+test('system or solo manager stays quiet on casual chat while luna joins room reactions and answers addressed questions', async (t) => {
   let addressed = false;
+  let tryNotice = false;
   const f = fixture(t, async (args) => ({
     observation: observation([
-      chat(addressed ? '규칙은 스포일러 금지예요.' : '문이 멋지네요', {
-        personaId: 'luna',
-        intent: addressed ? 'reply' : 'reaction',
-        replyTo: addressed
-          ? args.viewerContext.luna.chatHistory.findLast((m) => m.kind === 'streamer').id
-          : null,
-      }),
+      chat(
+        addressed
+          ? '규칙은 스포일러 금지예요.'
+          : tryNotice
+            ? '방 분위기 조심해요'
+            : '오 저거 개웃기네',
+        {
+          personaId: 'luna',
+          kind: tryNotice ? 'notice' : 'chat',
+          intent: addressed ? 'reply' : tryNotice ? 'moderation' : 'reaction',
+          replyTo: addressed
+            ? args.viewerContext.luna.chatHistory.findLast((m) => m.kind === 'streamer').id
+            : null,
+        },
+      ),
     ]),
   }));
+
+  // 1) When other viewers are away (solo manager), casual chat is blocked as manager-role
+  for (const p of f.s.settings.personas) {
+    if (p.id !== 'luna') f.s.audience.setPresence(p.id, 'away', f.s.now());
+  }
   await f.s.react({ speech: '다음 방이네' });
   f.advance(2000);
   f.s.pump();
   assert.ok(!f.s.messages.some((m) => m.personaId === 'luna' && m.kind === 'chat'));
   assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 1);
+
+  // 2) With other viewers present, non-system luna joins casual chat, while ungrounded notice stays blocked
+  f.s.audience.setPresence('pop', 'active', f.s.now());
+  f.advance(6000);
+  tryNotice = true;
+  await f.s.react({ speech: '여긴 뭐 있지' });
+  f.advance(2000);
+  f.s.pump();
+  assert.ok(!f.s.messages.some((m) => m.personaId === 'luna' && m.kind === 'notice'));
+  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 2);
+
+  tryNotice = false;
+  f.advance(6000);
+  await f.s.react({ speech: '방패 또 터졌네' });
+  f.advance(2000);
+  f.s.pump();
+  assert.ok(f.s.messages.some((m) => m.personaId === 'luna' && m.text === '오 저거 개웃기네'));
+
+  // 3) System manager helper stays quiet on casual chat even when other viewers are present
+  f.s.settings.personas.find((p) => p.id === 'luna').system = true;
+  f.advance(6000);
+  await f.s.react({ speech: '이번엔 성공할 듯' });
+  f.advance(2000);
+  f.s.pump();
+  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 3);
+
+  // 4) Directly addressed witnessed question is always answered
+  f.s.settings.personas.find((p) => p.id === 'luna').system = false;
   addressed = true;
   f.advance(6000);
   await f.s.react({ speech: '루나, 채팅 규칙 알려줘?' });

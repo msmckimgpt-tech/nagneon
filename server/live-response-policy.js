@@ -23,17 +23,24 @@ export function replySource(message, context, speech = '') {
     : null;
 }
 
-export function managerMaySpeak(message, context) {
+export function managerMaySpeak(message, context, { persona, hasOtherViewers = false } = {}) {
   if (context?.conversationRhythm?.addressed && replySource(message, context)) return true;
   // A notice must point to an actual witnessed public exchange. Empty-room
   // commentary and ungrounded operating notices do not qualify.
-  return (
-    message.kind === 'notice' &&
-    message.intent === 'moderation' &&
-    (context?.chatHistory || []).some(
-      (m) => m.id === message.replyTo && !m.fictional && m.kind === 'chat',
-    )
-  );
+  if (message.kind === 'notice') {
+    return (
+      message.intent === 'moderation' &&
+      (context?.chatHistory || []).some(
+        (m) => m.id === message.replyTo && !m.fictional && m.kind === 'chat',
+      )
+    );
+  }
+  // A human manager (non-system) watching alongside other viewers may join
+  // normal room reactions; system helpers stay strictly within moderation/replies.
+  if (persona && !persona.system && hasOtherViewers && message.kind === 'chat') {
+    return ['reaction', 'reply', undefined].includes(message.intent);
+  }
+  return false;
 }
 
 export function repeatsDonation(message, donation, now, context) {
