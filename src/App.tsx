@@ -23,6 +23,7 @@ import {
   Heart,
   LayoutDashboard,
   MessageCircle,
+  MessageSquare,
   Mic,
   Monitor,
   MoreHorizontal,
@@ -34,7 +35,6 @@ import {
   Settings2,
   Shield,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Users,
   Volume2,
@@ -103,7 +103,7 @@ const ChatLine = memo(function ChatLine({
           title="이 채팅의 속마음 보기"
           onClick={() => onInsight(message)}
         >
-          <Sparkles size={13} />
+          <MessageSquare size={13} />
         </button>
       )}
       {moderate && (
@@ -371,7 +371,7 @@ export function App() {
           <a className="brand" href="/">
             <Brand />
           </a>
-          <span className="sidebar-label">LEAVE A LIGHT ON</span>
+          <span className="sidebar-label">NAGNEON</span>
           <nav>
             {[
               { id: 'studio', label: '방송실', icon: LayoutDashboard },
@@ -397,18 +397,10 @@ export function App() {
           </nav>
           <div className="sidebar-card">
             <div className="mini-icon">
-              <Sparkles size={18} />
+              <Radio size={18} />
             </div>
-            <b>
-              처음엔 나그네,
-              <br />
-              어느새 우리 단골.
-            </b>
-            <p>
-              같은 장면에 웃고,
-              <br />
-              다음 이야기를 기다려요.
-            </p>
+            <b>{s.mode === 'live' ? 'AI 관객 연결됨' : '리허설 모드'}</b>
+            <p>{state.running ? '방송 진행 중입니다.' : '대기 중 · 오버레이를 열 수 있습니다.'}</p>
             <button onClick={() => void openOverlay()}>
               오버레이 열기 <ArrowUpRight size={15} />
             </button>
@@ -499,40 +491,40 @@ export function App() {
             <DonationToast messages={state.messages} />
             <section className="page-heading">
               <div>
-                <div className="eyebrow">NAGNE + ON AIR</div>
+                <div className="eyebrow">NAGNEON STUDIO</div>
                 <h1>
                   {tab === 'ai'
-                    ? 'AI가 언제, 어디서 작동하는지.'
+                    ? 'AI 대시보드'
                     : tab === 'studio'
-                      ? '방송을 켜면, 이야기가 찾아옵니다.'
+                      ? '방송실'
                       : tab === 'audience'
-                        ? '오늘도 찾아온, 반가운 얼굴들.'
+                        ? '나의 관객'
                         : tab === 'knowledge'
-                          ? '같이 볼수록, 더 잘 알아요.'
+                          ? '게임 라이브러리'
                           : tab === 'community'
-                            ? '방송이 끝나도, 이야기는 남아요.'
+                            ? '방송 밖 이야기'
                             : tab === 'special'
-                              ? '관객의 마음, 한 걸음 더 가까이.'
+                              ? '관객 인터랙션'
                               : tab === 'clips'
-                                ? '명장면은, 계속 이야기되니까.'
-                                : '방송의 분위기를 지켜요.'}
+                                ? '핫클립'
+                                : '매니저'}
                 </h1>
                 <p>
                   {tab === 'ai'
-                    ? '실행 조건과 사용량을 확인하고, 필요한 AI만 허용하세요.'
+                    ? 'AI 실행 상태와 사용량을 확인하고 기능별 허용을 관리합니다.'
                     : tab === 'studio'
-                      ? '함께 보고, 떠들고, 기억하는 우리들의 작은 방송실.'
+                      ? '화면·음성 연결과 실시간 채팅을 관리합니다.'
                       : tab === 'audience'
-                        ? '단골부터 뉴비까지. 각자의 성격으로 당신의 방송에 함께합니다.'
+                        ? '방문 기록과 성향을 가진 로컬 AI 관객 목록입니다.'
                         : tab === 'knowledge'
-                          ? '게임의 인지도와 함께한 시간이 관객의 지식으로 쌓입니다.'
+                          ? '함께 본 시간과 직접 알려준 게임 지식을 관리합니다.'
                           : tab === 'community'
-                            ? '함께 본 장면, 다음 방송의 기대, 우리만의 농담을 모아두세요.'
+                            ? '방송 후기와 바깥 커뮤니티 스레드를 확인합니다.'
                             : tab === 'special'
-                              ? '서로의 취향을 알아보고, 관객들의 관계를 탐색하세요.'
+                              ? '응원 포인트로 인터뷰·속마음·부탁을 진행합니다.'
                               : tab === 'clips'
-                                ? '날짜와 게임, 함께한 관객별로 장면을 꺼내보고 댓글을 나누세요.'
-                                : '원하는 관객을 매니저로 지정하고, 방송 규칙을 정하세요.'}
+                                ? '저장된 순간과 관객 댓글을 모아봅니다.'
+                                : '매니저와 채팅 필터·규칙을 설정합니다.'}
                 </p>
               </div>
               <button className="secondary" onClick={() => setDonationsOpen(true)}>
@@ -600,7 +592,7 @@ export function App() {
                       {present.filter((p) => !p.system).length}
                       <small>명</small>
                     </b>
-                    <em>각자의 이야기로 함께</em>
+                    <em>현재 참여 관객</em>
                   </div>
                   <div className="stat">
                     <span>
@@ -610,24 +602,24 @@ export function App() {
                       {state.messages.filter((m) => m.kind !== 'streamer').length}
                       <small>개</small>
                     </b>
-                    <em>이 방송에서 나눈 이야기</em>
+                    <em>이번 방송 누적</em>
                   </div>
                   <div className="stat">
                     <span>
                       방송 시간 <Activity size={15} />
                     </span>
                     <b className="mono">{state.running ? clock : '00:00:00'}</b>
-                    <em>{state.running ? '지금 함께하고 있어요' : '당신을 기다리고 있어요'}</em>
+                    <em>{state.running ? '방송 진행 중' : '방송 대기 중'}</em>
                   </div>
                   <div className="stat">
                     <span>
-                      응원 포인트 <Sparkles size={15} />
+                      응원 포인트 <Heart size={15} />
                     </span>
                     <b>
                       {state.economy.balance.toLocaleString('ko-KR')}
                       <small>P</small>
                     </b>
-                    <em>관객들이 전한 마음</em>
+                    <em>누적 보유 포인트</em>
                   </div>
                 </div>
                 <div className="studio-grid">
@@ -657,20 +649,15 @@ export function App() {
                         <video ref={media.video} autoPlay muted playsInline />
                         {!media.sharing && (
                           <div className="preview-empty">
-                            <div className="orbit orbit-a" />
-                            <div className="orbit orbit-b" />
                             <div className="screen-icon">
                               <Monitor size={31} />
-                              <span className="screen-spark">
-                                <Sparkles size={14} />
-                              </span>
                             </div>
                             <h2>
                               {state.obsInput?.sourceId
                                 ? state.obsInput.selectedScene
                                 : s.category === 'just-chatting'
-                                  ? '오늘은 어떤 이야기를 나눌까요?'
-                                  : '다음 명장면을 기다리는 중'}
+                                  ? 'Just Chatting 대기 중'
+                                  : '화면 연결 대기 중'}
                             </h2>
                             <p>
                               {state.obsInput?.sourceId
@@ -886,17 +873,13 @@ export function App() {
                     <section className="panel perception">
                       <div className="panel-heading">
                         <div>
-                          <span className="mini-icon purple">
-                            <Sparkles size={16} />
+                          <span className="mini-icon">
+                            <Radio size={16} />
                           </span>
-                          <b>관객이 보고 있는 순간</b>
+                          <b>방송 입력 · 상태</b>
                         </div>
                         <span className={'status-pill ' + (state.busy ? 'working' : '')}>
-                          {state.busy
-                            ? '흐름을 따라보는 중'
-                            : state.observation
-                              ? '최근 함께 본 장면'
-                              : '화면 대기 중'}
+                          {state.busy ? '채팅 생성 중' : state.running ? 'ON AIR' : '대기 중'}
                         </span>
                       </div>
                       <div className="perception-body">
@@ -904,26 +887,23 @@ export function App() {
                           <Gamepad2 size={27} />
                         </div>
                         <div>
-                          <b>
-                            {state.observation?.game ||
-                              s.games.find((g) => g.id === s.gameId)?.name}
-                          </b>
-                          <p>
-                            {state.observation?.scene ||
-                              '아직 함께 본 장면이 없어요. 방송을 시작해볼까요?'}
-                          </p>
-                          <div className="tags">
-                            <span>{media.sharing ? '연속 장면 연결' : '화면 연결 대기'}</span>
+                          <b>{s.games.find((g) => g.id === s.gameId)?.name || '자동 인식'}</b>
+                          <div className="tags" style={{ marginTop: 6 }}>
+                            <span>{media.sharing ? '화면 연결됨' : '화면 미연결'}</span>
                             <span>
                               {s.adviceMode === 'on-request'
-                                ? '요청할 때만 훈수'
+                                ? '요청 시 훈수'
                                 : s.adviceMode === 'never'
-                                  ? '훈수 없음'
+                                  ? '훈수 끔'
                                   : '훈수 허용'}
                             </span>
-                            {state.observation && (
-                              <span>확신 {Math.round(state.observation.confidence * 100)}%</span>
-                            )}
+                            <span>
+                              {s.chatTone === 'cozy'
+                                ? '순한맛'
+                                : s.chatTone === 'chzzk'
+                                  ? '기본 치지직'
+                                  : '매운맛'}
+                            </span>
                           </div>
                         </div>
                       </div>
@@ -1103,13 +1083,9 @@ export function App() {
                         <button
                           className="text-button"
                           disabled={!state.running}
-                          onClick={() =>
-                            media.say(
-                              '관객들아, 여기서 막혔어. 지금 화면을 보고 힌트와 훈수 좀 부탁해!',
-                            )
-                          }
+                          onClick={() => media.say('여기서 막혔는데 힌트 좀 부탁해요')}
                         >
-                          훈수 요청 <Sparkles size={12} />
+                          훈수 요청 <MessageSquare size={12} />
                         </button>
                       </div>
                     </div>
@@ -1258,7 +1234,7 @@ export function App() {
             )}
             <footer>
               <span>
-                <span className="dot green" /> 내 방송에 머무는, 반가운 얼굴들.
+                <span className="dot green" /> 로컬 AI 관객 방송실
               </span>
               <span>
                 NAGNEON · <span aria-label="앱 버전">{appVersion}</span>{' '}

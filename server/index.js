@@ -69,6 +69,11 @@ import { ConnectionProbe } from './connection-probe.js';
 import { SeasonsData, emptySeasons } from './seasons-schema.js';
 import { ConversationJournal, emptyJournal } from './conversation-journal.js';
 import { JournalStore } from './journal-store.js';
+import {
+  BroadcastChronicle,
+  BroadcastChronicleData,
+  emptyChronicle,
+} from './broadcast-chronicle.js';
 import { World, WorldData, migrateWorld } from './world.js';
 import { RequestLifetime, ownProviderRequests } from './request-lifetime.js';
 import { StateFeed } from './state-stream.js';
@@ -219,6 +224,9 @@ async function startServerImpl(
             OLLAMA_MODEL: config.model,
             OLLAMA_BASE_URL: config.base,
             OLLAMA_CONTEXT_SIZE: config.contextSize,
+            ...(process.env.BACKSEAT_PIPELINE
+              ? { BACKSEAT_PIPELINE: process.env.BACKSEAT_PIPELINE }
+              : {}),
             ...(config.think !== undefined ? { OLLAMA_THINK: String(config.think) } : {}),
           }),
       },
@@ -300,6 +308,7 @@ async function startServerImpl(
     return value;
   });
   const clipsStore = useStore('clips', ClipsData, () => []);
+  const chronicleStore = useStore('broadcast-chronicle', BroadcastChronicleData, emptyChronicle);
   const microphoneStore = useStore('microphone', MicrophoneConfig, defaultMicrophoneConfig);
   const speechRetentionStore = useStore(
     'speech-retention',
@@ -374,6 +383,7 @@ async function startServerImpl(
     dir: persist ? resolve(dataDir, 'clip-media') : undefined,
     save: clipsStore.save,
   });
+  const chronicle = new BroadcastChronicle(chronicleStore.data, chronicleStore.save);
   const storageStatus = () => ({
     warnings: stores.flatMap((s) => s.warnings).slice(-6),
     recovered: stores.filter((s) => s.recoveredFrom).map((s) => s.recoveredFrom),
@@ -397,6 +407,7 @@ async function startServerImpl(
     journal,
     economy,
     clips,
+    chronicle,
     clipPerception: new ClipPerception(runtime),
     storageStatus,
   });

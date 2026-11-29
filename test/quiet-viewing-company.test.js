@@ -57,7 +57,7 @@ test('a lurker can react to a fresh victory before excitement or a company timer
  assert.equal(f.s.ambient.nextIdleAt,0);assert.equal(f.s.audience.presence.momo,'lurking');
  for(const key of ['joinedAt','sessions','affinity','recognized'])assert.equal(f.s.audience.data.members.momo[key],member[key]);
  assert.equal(req.audience.members.find(p=>p.id==='momo').presence,'lurking');
- const payload=new OpenAIProvider({}).payload(req);assert.match(payload.instructions,/함께 제공된 lurking 관객 한 명이 발언 후보/);assert.match(payload.instructions,/후보로 제공됐다고 매번 말하지/);
+ const payload=new OpenAIProvider({BACKSEAT_PIPELINE:'legacy'}).payload(req);assert.match(payload.instructions,/함께 제공된 lurking 관객 한 명이 발언 후보/);assert.match(payload.instructions,/후보로 제공됐다고 매번 말하지/);
  f.advance(2000);f.s.pump();assert.equal(f.s.messages.at(-1).text,'같이 고른 카드로 잡았다');
  f.advance(5000);assert.equal((await f.s.react({image:'victory'})).skipped,'unchanged-input');assert.equal(f.requests.length,2);
 });

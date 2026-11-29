@@ -40,7 +40,7 @@ test('live writing annotation preserves every hosted and local validation rule a
 });
 
 test('live followed by special, offstream, culture and replaced debug calls does not leak short-chat constraints', () => {
-  const provider = new OpenAIProvider();
+  const provider = new OpenAIProvider({ BACKSEAT_PIPELINE: 'legacy' });
   const live = provider.payload(args());
   assert.ok(text(live.text.format.schema).description);
   for (const extra of [
@@ -60,7 +60,7 @@ test('live followed by special, offstream, culture and replaced debug calls does
 
 test('Codex serializes the request-selected schema for live and special calls', async () => {
   const seen = [];
-  const provider = new CodexProvider({}, (_bin, command) => {
+  const provider = new CodexProvider({ BACKSEAT_PIPELINE: 'legacy' }, (_bin, command) => {
     seen.push(JSON.parse(readFileSync(command[command.indexOf('--output-schema') + 1], 'utf8')));
     const output = command[command.indexOf('--output-last-message') + 1];
     const child = new EventEmitter();
@@ -89,7 +89,7 @@ test('Codex serializes the request-selected schema for live and special calls', 
 
 test('local generation uses the scoped annotation without relaxing UUID or length bounds', async () => {
   const seen = [];
-  const provider = new OllamaProvider({ OLLAMA_MODEL: 'fixture' });
+  const provider = new OllamaProvider({ BACKSEAT_PIPELINE: 'legacy', OLLAMA_MODEL: 'fixture' });
   provider.check = async () => {
     provider.available = true;
   };

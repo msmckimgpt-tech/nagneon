@@ -101,6 +101,8 @@ export function liveViewerContext(
     viewing,
     externalChat,
     privateMembers = {},
+    chronicle,
+    currentGame = '',
     addressViewers = createViewerAddressResolver(personas, audience.members, now),
   } = {},
 ) {
@@ -189,6 +191,16 @@ export function liveViewerContext(
             clipMemories: clips.recall(p.id, speech, now),
             arrivalClipMemory: clips.recallArrival(member?.arrivalClip, now),
           }
+        : {}),
+      ...(chronicle
+        ? (() => {
+            const c = chronicle.selectForViewer(p.id, {
+              game: currentGame || previous?.game || '',
+              speech,
+              now,
+            });
+            return c ? { chronicle: c } : {};
+          })()
         : {}),
       chatHistory: witnessed.slice(-35),
       ...(externalChat ? { externalChat: externalChat.context(joinedAt) } : {}),

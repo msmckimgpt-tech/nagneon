@@ -3,13 +3,15 @@ import {api} from './api';
 
 type Config={enabled:boolean;mode:'append'|'replace';prompt:string};
 type Snapshot={config:Config;basePrompt?:string;settings?:unknown;revision?:string};
-export function DebugPanel({locked,onSettingsSaved}:{locked:boolean;onSettingsSaved:()=>void}){
+type DebugObservation={game:string;scene:string;confidence:number;excitement:number;at:number}|null|undefined;
+export function DebugPanel({locked,observation,onSettingsSaved}:{locked:boolean;observation?:DebugObservation;onSettingsSaved:()=>void}){
   const [view,setView]=useState<Snapshot|null>(null),[config,setConfig]=useState<Config>({enabled:false,mode:'append',prompt:''}),[raw,setRaw]=useState(''),[pending,setPending]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   useEffect(()=>{let active=true;api<Snapshot>('debug',undefined,'GET').then(value=>{if(active){setView(value);setConfig(value.config);setRaw(JSON.stringify(value.settings,null,2)||'');}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[]);
   async function saveConfig(next:Config){setPending(true);setError('');setNotice('');try{await api('debug',next,'PUT');const value=await api<Snapshot>('debug',undefined,'GET');setView(value);setConfig(value.config);setRaw(JSON.stringify(value.settings,null,2)||'');setNotice(next.enabled?'디버그 설정을 적용했습니다.':'디버그 모드를 껐습니다. 기본 프롬프트를 사용합니다.');}catch(e){setError(e instanceof Error?e.message:'저장 실패');}finally{setPending(false);}}
   async function saveSettings(){setPending(true);setError('');try{await api('debug/settings',{revision:view?.revision,settings:JSON.parse(raw)},'PUT');onSettingsSaved();}catch(e){setError(e instanceof Error?e.message:'설정 JSON을 확인해주세요.');}finally{setPending(false);}}
   return <div className="debug-panel">
     <p>프롬프트와 평소 편집할 수 없는 관객 성향·이름·유입 설정을 직접 조정합니다. 변경은 이 PC의 현재 프로필에 저장됩니다.</p>
+    {observation&&<div className="field-note" style={{marginBottom:10}}><b>최근 AI 화면 관찰</b>: {observation.game||'미확인'} · 확신 {Math.round(observation.confidence*100)}% — {observation.scene||'장면 요약 없음'}</div>}
     <fieldset disabled={locked||pending||!view}>
       <label className="debug-toggle"><input type="checkbox" aria-label="디버그 모드" checked={view?.config.enabled||false} onChange={e=>void saveConfig({...config,enabled:e.target.checked})}/> 디버그 모드 사용</label>
       {view?.config.enabled&&<>

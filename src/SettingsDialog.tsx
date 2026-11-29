@@ -2,7 +2,7 @@ import {addGenrePresets,genrePresets} from '../shared/genre-presets.js';
 import {DebugPanel} from './DebugPanel';
 import {StorageSettings} from './StorageSettings';
 import {useMemo,useRef,useState,type KeyboardEvent} from 'react';
-import {Check,Clapperboard,Gamepad2,Plus,Radio,Shield,SlidersHorizontal,Sparkles,X,type LucideIcon} from 'lucide-react';
+import {Check,Clapperboard,Gamepad2,MessageSquare,Plus,Radio,Shield,SlidersHorizontal,X,type LucideIcon} from 'lucide-react';
 import {api} from './api';
 import {AccessibleDialog} from './AccessibleDialog';
 import {ConnectionPanel} from './ConnectionPanel';
@@ -17,7 +17,7 @@ type TabId='broadcast'|'mood'|'connection'|'manager'|'media'|'games'|'debug';
 
 const TABS:{id:TabId;label:string;Icon:LucideIcon}[]=[
   {id:'broadcast',label:'방송',Icon:Radio},
-  {id:'mood',label:'분위기·훈수',Icon:Sparkles},
+  {id:'mood',label:'분위기·훈수',Icon:MessageSquare},
   {id:'connection',label:'연결·사용량',Icon:SlidersHorizontal},
   {id:'manager',label:'매니저·채팅',Icon:Shield},
   {id:'media',label:'미디어·기록',Icon:Clapperboard},
@@ -129,7 +129,7 @@ export function SettingsDialog({state,initial,onClose,onSaved,onGuide,initialTab
 
   function renderPanel(id:TabId){
     switch(id){
-      case 'debug':return active==='debug'?<DebugPanel locked={locked} onSettingsSaved={onSaved}/>:null;
+      case 'debug':return active==='debug'?<DebugPanel locked={locked} observation={state.observation} onSettingsSaved={onSaved}/>:null;
       case 'broadcast':
         return <>
           <button type="button" className="guide-link" disabled={locked} onClick={onGuide}>
@@ -180,6 +180,15 @@ export function SettingsDialog({state,initial,onClose,onSaved,onGuide,initialTab
                 <option value="stadium">대규모 응원형 채팅</option>
               </select>
             </label>
+            <label className="set-field">채팅 말결 톤
+              <select value={draft.chatTone||'spicy'} onChange={e=>update('chatTone',e.target.value as NonNullable<Settings['chatTone']>)}>
+                <option value="spicy">매운맛 자유난장 (짧은 반말·속어·놀림)</option>
+                <option value="chzzk">기본 치지직 (자연 구어체)</option>
+                <option value="cozy">순한맛 Cozy (존댓말 비중 유지)</option>
+              </select>
+            </label>
+          </div>
+          <div className="set-row">
             <label className="set-field">초기 잠수 관객 비율 {Math.round(draft.lurkRatio*100)}%
               <input type="range" min={0} max={0.9} step={0.05} value={draft.lurkRatio} aria-describedby="settings-help-lurkRatio"
                 onChange={e=>update('lurkRatio',Number(e.target.value))}/>

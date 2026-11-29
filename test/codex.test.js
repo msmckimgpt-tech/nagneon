@@ -8,7 +8,7 @@ import {Settings} from '../server/schema.js';
 import {defaults} from '../shared/defaults.js';
 test('Codex cancellation waits for child close before deleting frame directory',async()=>{
   let closed=false,dir;const controller=new AbortController();
-  const p=new CodexProvider({},(_bin,args,options)=>{
+  const p=new CodexProvider({BACKSEAT_PIPELINE:'legacy'},(_bin,args,options)=>{
     dir=options.cwd;assert.ok(existsSync(dir));assert.ok(args.includes('--ephemeral'));assert.ok(args.includes('read-only'));
     assert.ok(args.includes('skills.max_context_tokens=1'));
     const override=args.find(a=>a.startsWith('model_instructions_file='));assert.ok(override);const path=JSON.parse(override.split('=').slice(1).join('='));assert.match(readFileSync(path,'utf8'),/AI 관객 연출자/);assert.ok(args.includes('--ignore-user-config'));assert.ok(args.includes('shell_tool'));

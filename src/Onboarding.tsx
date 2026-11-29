@@ -1,15 +1,15 @@
 import {Brand} from './Brand';
 import {useEffect,useRef,useState} from 'react';
-import {ArrowLeft,ArrowRight,Check,Gamepad2,Heart,MessageCircle,Radio,Sparkles} from 'lucide-react';
+import {ArrowLeft,ArrowRight,Check,Gamepad2,Heart,MessageCircle,Radio,Zap} from 'lucide-react';
 import {api} from './api';
 import {ConnectionPanel} from './ConnectionPanel';
 import type {Settings,State} from './types';
 import './onboarding.css';
 
 const vibes=[
-  {id:'cozy',title:'편한 단골 방송',text:'안부도 묻고, 작은 성공에도 웃어주는 채팅.',icon:Heart},
-  {id:'lively',title:'티키타카 놀이터',text:'적당한 드립과 관객끼리의 짧은 대화.',icon:MessageCircle},
-  {id:'stadium',title:'나만의 응원석',text:'극적인 순간에 터지는 짧고 큰 호응.',icon:Sparkles}
+  {id:'cozy',title:'소규모 단골 방송',text:'적당히 묻고 답하며 같이 보는 분위기.',icon:Heart},
+  {id:'lively',title:'티키타카 채팅',text:'드립과 관객끼리의 짧은 대화가 오가는 분위기.',icon:MessageCircle},
+  {id:'stadium',title:'리액션 위주',text:'큰 장면에 짧고 빠르게 터지는 호응.',icon:Zap}
 ] as const;
 
 export function Onboarding({state,onDone}:{state:State;onDone:()=>void}){
@@ -25,7 +25,7 @@ export function Onboarding({state,onDone}:{state:State;onDone:()=>void}){
   const busy=saving||state.busy||state.running;
   return <div className="welcome-shell">
     <header className="welcome-header"><span className="brand"><Brand/></span><button className="text-button" disabled={busy} onClick={()=>void finish()}>튜토리얼 건너뛰기</button></header>
-    <main className="welcome-main"><div className="welcome-intro"><span className="eyebrow">WELCOME TO NAGNEON</span><h1 tabIndex={-1} ref={heading}>{['방송을 켜면, 이야기가 찾아옵니다.','어떤 채팅창을 꿈꾸셨나요?','관객이 인사할 준비를 할게요.'][step]}</h1><p>{['나그네처럼 들러, 단골처럼 머무는 관객들을 만나세요.','관객마다 성격은 다르게, 함께하는 분위기는 당신답게.','지금 연결하거나, 리허설로 방송실을 먼저 둘러보세요.'][step]}</p></div>
+    <main className="welcome-main"><div className="welcome-intro"><span className="eyebrow">NAGNEON SETUP</span><h1 tabIndex={-1} ref={heading}>{['첫 방송 설정','어떤 채팅창을 만들까요?','관객이 인사할 준비가 됐어요'][step]}</h1><p>{['방송 이름과 주제를 정하면 준비가 끝납니다.','관객 규모와 기본 말결, 훈수 기준을 정합니다.','AI 계정을 연결하거나 리허설로 먼저 둘러보세요.'][step]}</p></div>
     <ol className="welcome-steps" aria-label="첫 방송 준비 단계">{['내 방송','채팅 분위기','연결과 시작'].map((label,i)=><li key={label} className={i===step?'current':i<step?'done':''} aria-current={i===step?'step':undefined}><span>{i<step?<Check size={15}/>:i+1}</span>{label}</li>)}</ol>
     <div className="welcome-columns"><section className="welcome-card">
       {step===0&&<><div className="welcome-form"><label htmlFor="welcome-name">관객이 부를 이름</label><input id="welcome-name" autoComplete="nickname" maxLength={40} value={name} onChange={e=>setName(e.target.value)} placeholder="스트리머 이름"/><label htmlFor="welcome-title">첫 방송 제목</label><input id="welcome-title" maxLength={100} value={title} onChange={e=>setTitle(e.target.value)} placeholder="오늘, 어떤 이야기를 해볼까요?"/></div><fieldset className="welcome-fieldset"><legend>첫 방송은</legend><div className="category-options"><button aria-pressed={category==='gaming'} onClick={()=>setCategory('gaming')}><Gamepad2 size={24}/><b>게임하며 함께</b><span>선택한 화면을 관객과 같이 봐요.</span></button><button aria-pressed={category==='just-chatting'} onClick={()=>setCategory('just-chatting')}><MessageCircle size={24}/><b>Just Chatting</b><span>목소리나 키보드로 편하게 수다.</span></button></div></fieldset></>}
@@ -33,7 +33,7 @@ export function Onboarding({state,onDone}:{state:State;onDone:()=>void}){
       {step===2&&<><ConnectionPanel state={state}/><div className="first-stream-note"><b>입장한 뒤, 직접 방송을 시작하세요.</b><p>튜토리얼은 리허설로 진행하며 마이크와 화면을 켜지 않습니다. 실제 AI 방송을 시작하면 마이크가 자동 연결되고, 화면은 직접 선택할 때 공유됩니다. 마이크 소리는 이 PC에서 글로 바뀌며, 켠 화면의 이미지와 대화가 AI에 전달됩니다.</p><p>리허설에서 채팅과 화면 배치를 살펴보고 첫 방송을 준비하세요.</p></div></>}
       {error&&<p role="alert" className="connection-problem">{error}</p>}
       <div className="welcome-actions">{step>0&&<button className="secondary" disabled={busy} onClick={()=>setStep(step-1)}><ArrowLeft size={15}/> 이전</button>}{step<2?<button className="primary" disabled={!ready||busy} onClick={()=>setStep(step+1)}>다음 <ArrowRight size={15}/></button>:<><button className="primary" disabled={busy||!ready} onClick={()=>void finish('live')}>직접 조작하며 배우기 <ArrowRight size={15}/></button></>}</div>
-    </section><aside className="welcome-preview"><div className="welcome-preview-title"><span className="dot green"/><b>{title||'나의 첫 방송'}</b><small>처음 만날 방송실 안내</small></div><div className="welcome-sample"><span>방송 도우미</span><p>{name||'방장'}님, 방송실을 준비했어요. 리허설로 화면 배치와 입력을 먼저 살펴보세요.</p></div><div className="welcome-sample"><span>첫 관객과의 만남</span><p>AI 계정을 연결하고 관객을 초대하면 새로운 관객이 만들어져요. 이름과 성격은 관객마다 달라요.</p></div><div className="welcome-sample"><span>함께할 방송</span><p>{advice==='on-request'?'훈수는 요청할 때만, 이야기는 자유롭게 이어가세요.':'함께 볼 화면과 오늘의 이야기를 직접 골라보세요.'}</p></div><div className="welcome-promise"><Sparkles size={24}/><h2>처음엔 나그네, 어느새 단골</h2><p>기억에 남는 순간은 핫클립으로,<br/>방송 밖 이야기는 커뮤니티로.<br/>함께 나눈 대화가 우리만의 이야기가 됩니다.</p><small>처음엔 나그네,<br/>어느새 우리 단골.</small></div></aside></div>
+    </section><aside className="welcome-preview"><div className="welcome-preview-title"><span className="dot green"/><b>{title||'나의 첫 방송'}</b><small>방송실 미리보기</small></div><div className="welcome-sample"><span>방송 도우미</span><p>{name||'방장'}님, 방송실 준비됐습니다. 리허설로 화면과 입력을 먼저 확인할 수 있습니다.</p></div><div className="welcome-sample"><span>첫 관객과의 만남</span><p>AI 계정을 연결하고 관객을 초대하면 새 관객이 생성됩니다.</p></div><div className="welcome-sample"><span>함께할 방송</span><p>{advice==='on-request'?'훈수는 요청할 때만 답합니다.':'함께 볼 화면과 주제를 고르면 시작합니다.'}</p></div><div className="welcome-promise"><Radio size={24}/><h2>나그네온 방송실</h2><p>AI 관객 채팅 · 핫클립 · 방송 밖 게시판이<br/>로컬 프로필에 함께 저장됩니다.</p><small>NAGNEON STUDIO</small></div></aside></div>
     </main><footer className="welcome-footer">설정은 언제든 바꿀 수 있어요. 기존 관객과 기억은 유지됩니다.</footer>
   </div>;
 }

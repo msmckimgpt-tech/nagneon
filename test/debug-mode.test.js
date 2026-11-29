@@ -7,13 +7,22 @@ import {OpenAIProvider,format} from '../server/provider.js';
 import {defaults} from '../shared/defaults.js';
 
 test('debug prompts append, fully replace and restore the generated provider instructions',()=>{
-  const provider=new OpenAIProvider({}),args={settings:structuredClone(defaults),history:[],speech:'안녕'};
+  const args={settings:structuredClone(defaults),history:[],speech:'안녕'};
+  // Ultralight default: replace overrides instructions while preserving ultralight briefing input and full shared format
+  const ultra=new OpenAIProvider({});
+  const ultraNormal=ultra.payload(args);
+  assert.equal(ultra.payload({...args,debugPrompt:{enabled:false,mode:'replace',prompt:'ignored'}}).instructions,ultraNormal.instructions);
+  const ultraChanged=ultra.payload({...args,debugPrompt:{enabled:true,mode:'replace',prompt:'사용자 지침'}});
+  assert.equal(ultraChanged.instructions,'사용자 지침');assert.deepEqual(ultraChanged.input,ultraNormal.input);
+  assert.deepEqual(ultraChanged.text,{format});
+  assert.equal(ultra.payload({...args,debugPrompt:{enabled:true,mode:'append',prompt:'추가 지침'}}).instructions,ultraNormal.instructions+'\n\n추가 지침');
+
+  // Legacy mode: replacement removes built-in writing annotation while preserving exact shared schema
+  const provider=new OpenAIProvider({BACKSEAT_PIPELINE:'legacy'});
   const normal=provider.payload(args);
   assert.equal(provider.payload({...args,debugPrompt:{enabled:false,mode:'replace',prompt:'ignored'}}).instructions,normal.instructions);
   const changed=provider.payload({...args,debugPrompt:{enabled:true,mode:'replace',prompt:'사용자 지침'}});
   assert.equal(changed.instructions,'사용자 지침');assert.deepEqual(changed.input,normal.input);
-  // A replacement also removes the built-in writing annotation, while all
-  // original schema constraints remain exactly the shared validation contract.
   assert.deepEqual(changed.text,{format});
   const normalValidation=structuredClone(normal.text);
   delete normalValidation.format.schema.properties.messages.items.properties.text.description;

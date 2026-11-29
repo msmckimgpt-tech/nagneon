@@ -81,7 +81,7 @@ export class CodexProvider extends OpenAIProvider {
         child.on('close',code=>finish(terminationError || (code===0?null:Object.assign(new Error(failureMessages[failureKind]),{code:failureKind}))));
         child.stdin.on('error',()=>{});signal.addEventListener('abort',abort,{once:true});if(signal.aborted){abort();return;}child.stdin.end(prompt);
       });
-      try{return {observation:Observation.parse(JSON.parse(await readFile(output,'utf8'))),usage};}
+      try{return {observation:this.parseObservation(JSON.parse(await readFile(output,'utf8')),args),usage};}
       catch{throw new Error('구독 모델의 응답 형식이 올바르지 않습니다.');}
     }finally{if(dirname(resolve(dir))===resolve(tmpdir())&&dir.split(/[\\/]/).pop().startsWith('backseat-')){
       try{await rm(dir,{recursive:true,force:true,maxRetries:5,retryDelay:200});}

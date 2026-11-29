@@ -72,7 +72,7 @@ test('failed composition refunds the hold without keeping an unseen character or
 });
 
 test('extra creation directions are absent from normal live and private interview prompts',()=>{
-  const provider=new OpenAIProvider({}),base={settings:defaults,history:[],speech:''};
+  const provider=new OpenAIProvider({BACKSEAT_PIPELINE:'legacy'}),base={settings:defaults,history:[],speech:''};
   for(const special of [undefined,{kind:'interview'}])assert.ok(!provider.payload({...base,special}).instructions.includes('이번 첫 만남에서만 사용하는 내부 창작 방향'));
   const creation=provider.payload({...base,special:{kind:'audience-arrival'}}).instructions;assert.ok(creation.includes('이번 첫 만남에서만 사용하는 내부 창작 방향'));assert.ok(creation.includes('다음 방송과 다음 모델 호출에서도 이어갈 습관'));
 });

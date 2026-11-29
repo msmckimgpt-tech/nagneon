@@ -36,6 +36,7 @@ import { VIDEO_REACTION_TTL_MS } from '../shared/temporal-policy.js';
 import { sameViewingVisit, retainPresentReactions } from './live-presence.js';
 import { ReactionDiagnostics } from './reaction-diagnostics.js';
 import { isPlayfulPushbackText } from './viewer-speech-adaptation.js';
+import { BroadcastChronicle } from './broadcast-chronicle.js';
 
 export class Studio extends EventEmitter {
   constructor({
@@ -50,6 +51,7 @@ export class Studio extends EventEmitter {
     journal = new ConversationJournal(),
     economy,
     clips,
+    chronicle,
     clipPerception,
     cultureLearning,
     aiControl,
@@ -80,6 +82,7 @@ export class Studio extends EventEmitter {
     this.economy.ensureWallets(this.settings.personas);
     this.special = new SpecialFeatures(this);
     this.clips = clips || new Clips({ now });
+    this.chronicle = chronicle || new BroadcastChronicle();
     this.clipFeatures = new ClipFeatures(this, this.clips);
     this.sound = new SoundScene(this);
     this.viewing = new ViewingContinuity();
@@ -341,6 +344,7 @@ export class Studio extends EventEmitter {
   }
   correctTranscripts(proposals, candidates) {
     let rejected = false;
+    const rejectedIds = new Set();
     const eligible = new Map(candidates.map((e) => [e.messageId, e]));
     for (const proposal of proposals || []) {
       const original = eligible.get(proposal.messageId);
@@ -349,6 +353,7 @@ export class Studio extends EventEmitter {
       if (proposal.text?.trim() === original.text) continue;
       if (!admitTranscriptCorrection(original.text, proposal)) {
         rejected = true;
+        rejectedIds.add(proposal.messageId);
         continue;
       }
       const correction = {
@@ -363,13 +368,17 @@ export class Studio extends EventEmitter {
           if (message) message.transcription = { source: 'microphone', correction };
           this.speechInbox.annotate(original.messageId, correction.text);
           this.publish();
-        } else rejected = true;
+        } else {
+          rejected = true;
+          rejectedIds.add(proposal.messageId);
+        }
       } catch (error) {
         this.log('음성 교정 저장을 미뤘습니다. ' + error.message);
         rejected = true;
+        rejectedIds.add(proposal.messageId);
       }
     }
-    return { rejected };
+    return { rejected, rejectedIds };
   }
   configure(settings) {
     if (this.running || this.busy) throw new Error('방송·관객 응답을 종료한 뒤 설정을 변경하세요.');
@@ -445,7 +454,51 @@ export class Studio extends EventEmitter {
       }
     }
     // Storage failure must never keep the live session or its pending model alive.
+    const endedSessionId = this.sessionId;
+    const sessionWitnesses =
+      wasRunning && this.settings.mode === 'live'
+        ? this.settings.personas
+            .filter(
+              (p) =>
+                !p.system &&
+                this.audience.data.members[p.id]?.joinedAt >= (this.startedAt ?? Infinity),
+            )
+            .map((p) => p.id)
+        : [];
     for (const [label, save] of [
+      [
+        '연대기',
+        () => {
+          if (!wasRunning || this.settings.mode !== 'live' || !endedSessionId) return;
+          const sessionClips = this.clips.list().filter((c) => c.sessionId === endedSessionId);
+          const sessionDonations = (this.economy.data.ledger || []).filter(
+            (e) => e.kind === 'donation' && e.at >= (this.startedAt ?? 0),
+          );
+          const sessionMsgs = this.messages.filter(
+            (m) => !m.fictional && m.time >= (this.startedAt ?? 0),
+          );
+          const lastStreamer = sessionMsgs
+            .filter((m) => m.kind === 'streamer' && m.text?.trim())
+            .at(-1);
+          const endingJournal = lastStreamer
+            ? this.journal.data.entries.find((e) => e.id === lastStreamer.id)
+            : null;
+          this.chronicle?.recordSession({
+            sessionId: endedSessionId,
+            endedAt: this.now(),
+            game:
+              this.observation?.game ||
+              this.settings.games.find((g) => g.id === this.settings.gameId)?.name ||
+              '',
+            title: this.settings.title,
+            messages: sessionMsgs,
+            clips: sessionClips,
+            donations: sessionDonations,
+            witnesses: sessionWitnesses,
+            endingBeatWitnesses: endingJournal ? endingJournal.witnesses : sessionWitnesses,
+          });
+        },
+      ],
       ['관객', () => this.audience.stop()],
       ['시청 시간', () => this.autonomy?.stop()],
     ]) {
@@ -504,6 +557,13 @@ export class Studio extends EventEmitter {
         this.lastError = error.message;
       }
     if (msg.meme) this.culture.recordUse(msg.personaId);
+    if (this.running && this.settings.mode === 'live' && msg.kind === 'chat') {
+      try {
+        this.chronicle?.markMemeUsed?.(msg.text, msg.personaId, this.now());
+      } catch {
+        /* ignore non-critical meme usage telemetry failure */
+      }
+    }
     this.messages = this.messages.slice(-500);
     // Speech publishes after its receipt and pending-reaction cancellation are complete.
     if (publishState) this.publish();
@@ -598,7 +658,7 @@ export class Studio extends EventEmitter {
     } = {},
   ) {
     const obs = Observation.parse(observation);
-    if (!fictional)
+    if (!fictional && obs.sceneObserved !== false)
       this.observation = {
         game: obs.game,
         scene: obs.scene,
@@ -642,19 +702,29 @@ export class Studio extends EventEmitter {
         continue;
       }
       const p = this.settings.personas.find((p) => p.id === m.personaId && p.enabled);
+      const hasOtherViewers = this.settings.personas.some(
+        (other) =>
+          other.enabled &&
+          !other.system &&
+          other.id !== this.settings.managerId &&
+          ['active', 'lurking'].includes(this.audience.presence[other.id]),
+      );
       if (
         origin === 'live' &&
         this.settings.mode === 'live' &&
         viewerContext &&
         p?.id === this.settings.managerId &&
-        !managerMaySpeak(m, context)
+        !managerMaySpeak(m, context, { persona: p, hasOtherViewers })
       ) {
         this.reactions.reject(diagnosticId, 'manager-role');
         continue;
       }
       const blocked =
         this.autonomy?.violatesStyleBoundary?.(m.personaId, m.text) ||
-        (origin === 'live' && isPlayfulPushbackText(m.text) && !banterAllowed?.[m.personaId]) ||
+        (origin === 'live' &&
+          this.settings.chatTone === 'cozy' &&
+          isPlayfulPushbackText(m.text) &&
+          !banterAllowed?.[m.personaId]) ||
         this.settings.blockedWords.some((w) =>
           m.text
             .normalize('NFKC')
@@ -686,7 +756,8 @@ export class Studio extends EventEmitter {
         }
         admittedHints++;
       }
-      delay += 600 + this.random() * 1600;
+      const burst = origin === 'live' && (obs.excitement >= 0.65 || obs.messages.length >= 3);
+      delay += burst ? 250 + this.random() * 650 : 600 + this.random() * 1600;
       if (first) {
         delay = Math.max(0, delay - responseWait);
         first = false;
@@ -1194,20 +1265,13 @@ export class Studio extends EventEmitter {
   }
 
   reactRehearsal(speech) {
-    const lines = speech
-      ? [
-          '말 들었어요! 오늘은 어떤 플레이 보여줄 건가요?',
-          'ㅋㅋㅋ 채팅이랑 얘기하면서 하니까 방송 같네',
-          '저도 같이 볼게요 🍿',
-        ]
-      : [
-          '오늘 방송 출석! 다들 어서 와요 👋',
-          '팝콘 준비 완료 🍿',
-          '오늘은 무슨 게임 하나요?',
-          '방장 오늘 텐션 좋은데 ㅋㅋ',
-          '이런 편한 분위기 좋다',
-          '다들 채팅 규칙 한 번씩 확인해주세요',
-        ];
+    const trimmed = String(speech || '').trim();
+    const isQuestion = /[?？]/.test(trimmed);
+    const lines = !trimmed
+      ? ['ㅎㅇ', '왔다', '오 켰네', '오늘 뭐함?', '리허설이네 ㅋㅋ', '화면 떴다']
+      : isQuestion
+        ? ['글쎄 나도 잘', '일단 해보고 정하죠', '오 괜찮은데', '그건 취향 차이일듯']
+        : ['오 들림', 'ㅋㅋㅋ', '방장 오늘 뭐부터 함', 'ㄹㅇ?', '가보자고', '오호'];
     const active = this.settings.personas.filter((p) => p.enabled && !p.system);
     const offset = Math.floor(this.random() * lines.length);
     if (!active.length) {
@@ -1221,7 +1285,7 @@ export class Studio extends EventEmitter {
     this.accept(
       {
         game: '리허설',
-        scene: '첫 인사를 나누며 방송을 준비하고 있어요.',
+        scene: '리허설 대기 중',
         confidence: 0,
         excitement: 0.35,
         messages: active.slice(0, this.settings.chatPace).map((p, i) => ({
@@ -1294,6 +1358,8 @@ export class Studio extends EventEmitter {
         viewing,
         externalChat: this.externalChat,
         privateMembers: this.audience.data.members,
+        chronicle: this.chronicle,
+        currentGame: name,
         addressViewers,
       },
     );
@@ -1465,16 +1531,27 @@ export class Studio extends EventEmitter {
       result.observation.transcriptCorrections,
       transcriptCandidates,
     );
+    let finalMessages = eligibleMessages;
     if (correction.rejected) {
-      this.log('음성 교정의 의미가 불확실해 이 반응을 보류했습니다.');
-      this.speechInbox.acknowledge(speechBatch.ids);
-      return {
-        outcome: 'transcription-review',
-        result: { ok: true, transcriptionNeedsReview: true },
-      };
+      const hasIndependentVisual = Boolean(image || screenTimeline);
+      const independentMessages = hasIndependentVisual
+        ? eligibleMessages.filter(
+            (m) => m.intent !== 'reply' && !(m.replyTo && correction.rejectedIds.has(m.replyTo)),
+          )
+        : [];
+      if (!independentMessages.length) {
+        this.log('음성 교정의 의미가 불확실해 이 반응을 보류했습니다.');
+        this.speechInbox.acknowledge(speechBatch.ids);
+        return {
+          outcome: 'transcription-review',
+          result: { ok: true, transcriptionNeedsReview: true },
+        };
+      }
+      this.log('음성 교정 제안은 보류하고 독립 화면 반응만 전달했습니다.');
+      finalMessages = independentMessages;
     }
     const chatDriven = !speech.trim() && this.viewing.sameExternalInput(viewing);
-    this.accept({ ...observation, messages: eligibleMessages }, capturedAt, false, 'live', {
+    this.accept({ ...observation, messages: finalMessages }, capturedAt, false, 'live', {
       diagnosticId,
       responseStartedAt,
       externalIds: operation.externalIds,
