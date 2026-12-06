@@ -18,9 +18,9 @@
 
 PowerShell의 별도 복구 구현은 제거했으며, 0.1.6 이상 실행기는 저장 프로필 검사를 앱에 맡긴다. 이전 `v0.1.5-launcher.1` 유지보수 릴리즈·첨부 파일·태그는 사용자 요청으로 철회했다. 아래 2026-09-16 실행기 복구 기록은 역사적 검증이며 현재 배포/복구 방법이 아니다.
 
-메인의 `Start-Nagneon.cmd`와 `Start-Backseat.cmd`는 로컬 설치 등록을 읽어 배포 앱을 실행한다. 개발 빌드는 `npm run desktop`을 사용한다. 개발 실행도 기본적으로 Windows 사용자 프로필을 쓰므로 검증은 반드시 `--backseat-profile=<격리 경로>`를 지정한다.
+이 PC의 고정 진입점은 `G:\dev\ai\Nagneon\Nagneon.exe`(무터미널 WinExe 네이티브 GUI 고정 런처)다. 0.1.11 이후 설치 도구의 `-Register`는 바탕 화면과 사용자 시작 메뉴의 `Nagneon.lnk`를 이 진입점으로 갱신한다. 기존 바로가기는 업데이트 백업의 `Nagneon.lnk`와 `StartMenu-Nagneon.lnk`에 각각 보존한다. 과거 버전 폴더 EXE나 명시 프로필 인자를 바로가기에 유지하지 않고 등록된 저장 위치를 사용하며, 옛 프로필 자체는 삭제하거나 병합하지 않는다. 버전별 실행 파일은 `versions/`에 두고 `current.json`만 원자적으로 바꾼다. 최신 폴더를 자동 추측하거나 worktree 실행본을 연결하지 않는다.
 
-이 PC의 고정 진입점은 `G:\dev\ai\Nagneon\Start-Nagneon.cmd`다. 0.1.11 이후 설치 도구의 `-Register`는 바탕 화면과 사용자 시작 메뉴의 `Nagneon.lnk`를 이 진입점으로 갱신한다. 기존 바로가기는 업데이트 백업의 `Nagneon.lnk`와 `StartMenu-Nagneon.lnk`에 각각 보존한다. 과거 EXE나 명시 프로필 인자를 바로가기에 유지하지 않고 등록된 저장 위치를 사용하며, 옛 프로필 자체는 삭제하거나 병합하지 않는다. 버전별 실행 파일은 `versions/`에 두고 `current.json`만 원자적으로 바꾼다. 최신 폴더를 자동 추측하거나 worktree 실행본을 연결하지 않는다.
+설치 루트의 `Start-Nagneon.cmd`는 일반 사용자 실행 시 콘솔 창이 함께 열리는 문제를 없애기 위해 배포 대상에서 제거하고 GUI 런처로 단일화한다(업데이트 전 사본은 백업 폴더의 `Start-Nagneon.cmd`에 보존한다). 저장소 루트의 `Start-Nagneon.cmd`와 `Start-Backseat.cmd`는 개발·진단용으로만 남긴다. 개발 실행은 `npm run desktop`을 사용하며, 기본적으로 Windows 사용자 프로필을 쓰므로 검증 시에는 반드시 `--backseat-profile=<격리 경로>`를 지정한다.
 
 시작 메뉴에 고정한 항목도 실제로 실행해 하단의 전체 버전과 실행 파일을 확인한다. Windows가 과거 EXE를 별도로 고정해 갱신을 반영하지 않으면 해당 고정 항목을 해제하고 시작 메뉴의 갱신된 Nagneon을 다시 고정한다. Windows 고정 항목의 내부 저장소를 직접 편집하지 않는다.
 
@@ -42,9 +42,9 @@ pwsh -NoProfile -File scripts/Install-NagneonRelease.ps1 -PackageFolder "<패키
 
 설치 명령은 현재 정책에서 스크립트 실행이 허용된 PowerShell에서 실행한다. 위 예시는 이미 설치된 PowerShell 7이다. Windows PowerShell을 사용할 경우 실행 파일 이름만 `powershell`로 바꾸며 실행 정책을 강제로 변경하는 옵션은 사용하지 않는다. 정책이 거절하면 설치를 중단하고 해당 환경의 정상 배포 절차를 확인한다.
 
-고정 CMD는 표준 `Program Files/PowerShell/7/pwsh.exe`, 사용자 WindowsApps의 `pwsh.exe`, Windows PowerShell 순서로 **파일 존재 여부만** 확인해 하나를 선택한다. 선택 후 실행 실패나 정책 거절이 발생하면 오류를 유지하며 다른 엔진으로 재시도하지 않는다. 새 런타임을 설치하거나 정책을 변경하지 않는다. 설치 폴더는 명시적으로 전달하고, 메인의 CMD는 기존 설치 등록을 읽는다. 한글·공백·느낌표·앰퍼샌드가 있는 경로와 종료 코드 보존을 실제 CMD/격리 실행 파일로 검증한다.
+고정 GUI 런처(`G:\dev\ai\Nagneon\Nagneon.exe`)는 `/target:winexe` 네이티브 실행 파일로 콘솔 창을 생성하지 않으며, 실행 직전 `current.json` · `nagneon-package.json` · 본체 EXE 및 `app.asar` SHA-256 · `profile-format.json`(`minReader` / `minAppVersion`) 및 물리 저장 경로를 검증한 뒤 본체를 실행하고 즉시 종료한다. 검증에 실패하면 콘솔 `pause` 대신 한국어 네이티브 Windows 대화상자(`MessageBox`)로 원인과 기존 기록 보존 사실을 안내한다.
 
-업데이트마다 현재 data를 `backups/update-*/data`에 복사하고 해시를 대조한다. 패키지를 고유 버전 폴더에 복사한 뒤 모든 파일의 해시를 대조한다. 실패하면 현재 실행 포인터를 바꾸지 않는다. 기존 실행 파일과 백업은 자동 삭제하지 않는다. 바탕 화면 바로가기와 메인의 CMD는 그대로 유지된다. 앱 설정에서 저장 위치를 변경한 경우 업데이트 인자에 예전 Profile을 다시 지정하지 않는다.
+업데이트마다 현재 data를 `backups/update-*/data`에 복사하고 해시를 대조한다. 패키지를 고유 버전 폴더에 복사한 뒤 모든 파일의 해시를 대조한다. 실패하면 현재 실행 포인터를 바꾸지 않는다. 기존 실행 파일과 백업은 자동 삭제하지 않는다. 바탕 화면 바로가기와 고정 GUI 런처 진입점은 일관되게 유지된다. 앱 설정에서 저장 위치를 변경한 경우 업데이트 인자에 예전 Profile을 다시 지정하지 않는다.
 
 새 패키지는 앱 폴더 안에 `nagneon-package.json`을 포함한다. 패키저는 최종 EXE와 ASAR의 SHA-256, 앱 버전, ASAR 안의 `shared/profile-reader.json` 값을 기록한다. 런타임도 이 내장 reader 정보를 사용한다. 설치기는 후보를 실행하지 않고 내장 JSON을 읽어 명세·실제 EXE/ASAR·요청 버전을 대조하고, 프로필의 `minAppVersion`과 `minReader`를 모두 검사한다. 같은 앱 버전 표기만으로 호환성을 추정하지 않는다. 명세나 내장 정보가 없는 과거 패키지는 검증된 소스에서 다시 패키징해야 하며, 기록의 호환성 번호를 낮추거나 빈 프로필로 우회하지 않는다. 해시 명세는 파일 혼용 검출용이며 게시자 서명을 대신하지 않는다.
 
@@ -54,9 +54,9 @@ pwsh -NoProfile -File scripts/Install-NagneonRelease.ps1 -PackageFolder "<패키
 
 호환되는 버전으로 복귀할 때만 해당 백업의 `current.json`을 설치 루트에 복원한다. 데이터는 자동으로 과거 버전으로 되돌리지 않는다. 0.1.4 기록은 0.1.3 스키마와 호환되지 않는다. 복구가 필요하면 업데이트 전 `data` 백업을 **별도 프로필 폴더**에 복사하고, 구버전 실행 파일에 `--backseat-profile="<별도 프로필 절대 경로>"`를 지정한다. 현재 기록은 덮어쓰지 않는다.
 
-새 설치·실행 도구는 `Profile-Compatibility.ps1`, `Package-Capabilities.ps1`, `Register-NagneonShortcut.ps1`, `Launcher-Command.ps1`을 함께 배포한다. 실행 파일의 실제 버전과 저장 형식을 읽어 알려진 0.1.4→구버전 비호환을 설치·실행 전에 거절한다. 버전 표시 문자열만 변경해도 통과하지 않는다. 과거 실행 파일을 직접 여는 경로에는 이 검사가 없으므로 업데이트된 프로필을 구버전 EXE에 직접 연결하지 않는다. 이는 모든 미래 버전의 역호환을 보장하는 검사는 아니다. JSON은 Windows PowerShell 5.1에서도 UTF-8로 읽는다. 업데이트는 이전 고정 CMD도 데이터 백업 폴더의 `Start-Nagneon.cmd`로 보존하고 해시를 확인한다.
+새 설치·실행 도구는 `Profile-Compatibility.ps1`, `Package-Capabilities.ps1`, `Register-NagneonShortcut.ps1`, `Launcher-Executable.ps1`을 함께 배포한다. 실행 파일의 실제 버전과 저장 형식을 읽어 알려진 0.1.4→구버전 비호환을 설치·실행 전에 거절한다. 버전 표시 문자열만 변경해도 통과하지 않는다. 과거 실행 파일을 직접 여는 경로에는 이 검사가 없으므로 업데이트된 프로필을 구버전 EXE에 직접 연결하지 않는다. 이는 모든 미래 버전의 역호환을 보장하는 검사는 아니다. JSON은 Windows PowerShell 5.1에서도 UTF-8로 읽는다. 업데이트는 이전 `Start-Nagneon.cmd`도 데이터 백업 폴더의 `Start-Nagneon.cmd`로 보존하고 해시를 확인한다.
 
-현재 설치 경로 확인: `powershell -File scripts/Start-InstalledNagneon.ps1 -Inspect`.
+현재 설치 경로 확인: `G:\dev\ai\Nagneon\Nagneon.exe --inspect` 또는 `powershell -File scripts/Start-InstalledNagneon.ps1 -Inspect`.
 
 ## 기존 기록 보존 범위
 

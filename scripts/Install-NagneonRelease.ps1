@@ -8,7 +8,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Profile-Compatibility.ps1')
 . (Join-Path $PSScriptRoot 'Register-NagneonShortcut.ps1')
-. (Join-Path $PSScriptRoot 'Launcher-Command.ps1')
+. (Join-Path $PSScriptRoot 'Launcher-Executable.ps1')
 if ($Register) {
     Assert-NagneonNativeStorageView -Profile (Join-Path $env:APPDATA 'Nagneon')
     Assert-NagneonNativeStorageView -Profile (Join-Path $env:LOCALAPPDATA 'Nagneon')
@@ -105,7 +105,7 @@ try {
     Assert-NagneonProfileInventory (Join-Path $backup 'data') $profileInventory 'backup'
     Write-JsonAtomic (Join-Path $backup 'profile-inventory.json') $profileInventory
     if ($old) { Copy-Item -LiteralPath $configPath -Destination (Join-Path $backup 'current.json') }
-    foreach ($name in @('Start-Nagneon.cmd','Start-InstalledNagneon.ps1','Profile-Compatibility.ps1','Package-Capabilities.ps1')) {
+    foreach ($name in @('Nagneon.exe','Start-Nagneon.cmd','Start-InstalledNagneon.ps1','Profile-Compatibility.ps1','Package-Capabilities.ps1')) {
         $previous = Join-Path $InstallRoot $name
         $saved = Join-Path $backup $name
         $existed = Test-Path -LiteralPath $previous -PathType Leaf
@@ -137,7 +137,9 @@ try {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Start-InstalledNagneon.ps1') -Destination (Join-Path $InstallRoot 'Start-InstalledNagneon.ps1') -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Profile-Compatibility.ps1') -Destination (Join-Path $InstallRoot 'Profile-Compatibility.ps1') -Force
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Package-Capabilities.ps1') -Destination (Join-Path $InstallRoot 'Package-Capabilities.ps1') -Force
-    [IO.File]::WriteAllText((Join-Path $InstallRoot 'Start-Nagneon.cmd'), (Get-NagneonLauncherCommand -Installed), [Text.Encoding]::ASCII)
+    Build-NagneonGuiLauncher -OutputPath (Join-Path $InstallRoot 'Nagneon.exe') -Version $copiedCapability.appVersion
+    $legacyCmd = Join-Path $InstallRoot 'Start-Nagneon.cmd'
+    if (Test-Path -LiteralPath $legacyCmd -PathType Leaf) { [IO.File]::Delete($legacyCmd) }
     Assert-NagneonProfileInventory $dataFolder $profileInventory 'source'
     Assert-NagneonProfileInventory (Join-Path $backup 'data') $profileInventory 'backup'
     Assert-NagneonProfileInventory $PackageFolder $packageInventory 'package source'

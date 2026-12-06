@@ -1,17 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, writeFile, readFile, copyFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, writeFile, readFile, copyFile, unlink } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createPackageWithOptions } from '@electron/asar';
+import { writePackageCapabilities } from '../scripts/lib/package-capabilities.mjs';
 
 test('stable launchers never change script policy or search the current directory for a runtime', async () => {
-  for (const file of ['Start-Nagneon.cmd', 'scripts/Launcher-Command.ps1', 'scripts/Install-NagneonRelease.ps1']) {
+  for (const file of ['Start-Nagneon.cmd', 'scripts/Launcher-Command.ps1', 'scripts/Launcher-Executable.ps1', 'scripts/Install-NagneonRelease.ps1']) {
     const text = await readFile(file, 'utf8');
     assert.doesNotMatch(text, /ExecutionPolicy|Set-ExecutionPolicy|Unblock-File|EncodedCommand/i, file);
   }
   const installer = await readFile('scripts/Install-NagneonRelease.ps1', 'utf8');
-  assert.match(installer, /Get-NagneonLauncherCommand -Installed/);
+  assert.match(installer, /Build-NagneonGuiLauncher/);
+  assert.doesNotMatch(installer, /Get-NagneonLauncherCommand/);
 });
 
 test('real CMD entrypoints select once, quote paths and preserve failures without retry', {
@@ -120,3 +124,209 @@ class Recorder {
   }
   await writeFile(join(root, 'result.json'), JSON.stringify({ passed: true, engine, observations }, null, 2));
 });
+
+test(
+  'native Windows GUI launcher uses WinExe subsystem, verifies integrity and exits without console',
+  { skip: process.platform !== 'win32' },
+  async () => {
+    await mkdir('artifacts/gui-launcher-tests', { recursive: true });
+    const root = await mkdtemp(resolve('artifacts/gui-launcher-tests/run-'));
+    const install = join(root, 'install ! & 한글');
+    const pkgDir = join(install, 'versions/0.1.18-test');
+    const appSrc = join(root, 'app-src');
+    const roaming = join(root, 'roaming');
+    const local = join(root, 'local');
+    const profile = join(roaming, 'backseat-studio');
+    await mkdir(join(pkgDir, 'resources'), { recursive: true });
+    await mkdir(join(appSrc, 'shared'), { recursive: true });
+    await mkdir(join(profile, 'data'), { recursive: true });
+    await mkdir(local, { recursive: true });
+
+    const compiler = join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe');
+    const childCs = join(root, 'ChildApp.cs');
+    const targetExe = join(pkgDir, 'Nagneon.exe');
+    await writeFile(
+      childCs,
+      `using System;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Threading;
+[assembly: AssemblyVersion("0.1.18.0")]
+[assembly: AssemblyFileVersion("0.1.18.0")]
+[assembly: AssemblyInformationalVersion("0.1.18")]
+class ChildApp {
+  static int Main(string[] args) {
+    Thread.Sleep(1200);
+    string marker = Environment.GetEnvironmentVariable("NAGNEON_TEST_MARKER");
+    if (!string.IsNullOrEmpty(marker)) {
+      string payload = Directory.GetCurrentDirectory() + "\\n" + string.Join("|", args);
+      File.WriteAllText(marker, payload, new UTF8Encoding(false));
+    }
+    return 0;
+  }
+}`,
+    );
+    const compiledChild = spawnSync(
+      compiler,
+      ['/nologo', '/target:winexe', '/platform:x64', `/out:${targetExe}`, childCs],
+      { encoding: 'utf8', windowsHide: true, timeout: 30000 },
+    );
+    assert.equal(compiledChild.status, 0, compiledChild.stdout + compiledChild.stderr);
+
+    await writeFile(join(appSrc, 'package.json'), JSON.stringify({ version: '0.1.18' }));
+    await writeFile(
+      join(appSrc, 'shared/profile-reader.json'),
+      JSON.stringify({ schema: 'nagneon.profile-reader/1', reader: 5 }),
+    );
+    await createPackageWithOptions(appSrc, join(pkgDir, 'resources/app.asar'), {});
+    const cap = await writePackageCapabilities(pkgDir);
+    const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+    const receiptSha = sha256(await readFile(join(pkgDir, 'nagneon-package.json')));
+
+    await writeFile(
+      join(profile, 'data/profile-format.json'),
+      JSON.stringify({ minReader: 5, minAppVersion: '0.1.18' }),
+    );
+    await writeFile(
+      join(install, 'current.json'),
+      JSON.stringify({
+        version: '0.1.18',
+        executable: 'versions/0.1.18-test/Nagneon.exe',
+        profile,
+        exeSha256: cap.exeSha256,
+        asarSha256: cap.asarSha256,
+        packageCapabilitySha256: receiptSha,
+      }),
+    );
+
+    const standard = join(process.env.ProgramFiles || '', 'PowerShell/7/pwsh.exe');
+    const psEngine =
+      process.env.NAGNEON_TEST_POWERSHELL ||
+      (existsSync(standard) ? standard : join(process.env.SystemRoot, 'System32/WindowsPowerShell/v1.0/powershell.exe'));
+    const launcherExe = join(install, 'Nagneon.exe');
+    const buildScript = join(root, 'build-launcher.ps1');
+    await writeFile(
+      buildScript,
+      `param([string]$Helper,[string]$Out,[string]$Version)\n$ErrorActionPreference='Stop'\n. $Helper\nBuild-NagneonGuiLauncher -OutputPath $Out -Version $Version\n`,
+    );
+    const built = spawnSync(
+      psEngine,
+      [
+        '-NoLogo',
+        '-NoProfile',
+        '-NonInteractive',
+        '-File',
+        buildScript,
+        '-Helper',
+        resolve('scripts/Launcher-Executable.ps1'),
+        '-Out',
+        launcherExe,
+        '-Version',
+        '0.1.18',
+      ],
+      { encoding: 'utf8', windowsHide: true, timeout: 30000 },
+    );
+    assert.equal(built.status, 0, built.stdout + built.stderr);
+
+    const peBytes = await readFile(launcherExe);
+    const peOffset = peBytes.readInt32LE(0x3c);
+    assert.equal(peBytes.readUInt16LE(peOffset + 0x5c), 2, 'Launcher PE subsystem must be IMAGE_SUBSYSTEM_WINDOWS_GUI (2)');
+
+    const env = { ...process.env, APPDATA: roaming, LOCALAPPDATA: local };
+    const inspectOut = join(root, 'inspect.json');
+    const inspected = spawnSync(launcherExe, ['--inspect', `--inspect-out=${inspectOut}`], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env,
+    });
+    assert.equal(inspected.status, 0, inspected.stderr);
+    const inspectedJson = JSON.parse(await readFile(inspectOut, 'utf8'));
+    assert.equal(inspectedJson.executable.toLowerCase(), targetExe.toLowerCase());
+    assert.equal(inspectedJson.profile.toLowerCase(), profile.toLowerCase());
+    assert.equal(inspectedJson.version, '0.1.18');
+
+    const checked = spawnSync(launcherExe, ['--check-only'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env,
+    });
+    assert.equal(checked.status, 0, checked.stderr);
+
+    const marker = join(root, 'child-launched.txt');
+    const launchStart = Date.now();
+    const launchResult = await new Promise((resolveRun, rejectRun) => {
+      const child = spawn(launcherExe, ['--extra-flag=한글확인'], {
+        cwd: install,
+        windowsHide: true,
+        env: { ...env, NAGNEON_TEST_MARKER: marker },
+      });
+      child.on('error', rejectRun);
+      child.on('exit', (code) => resolveRun({ code, elapsedMs: Date.now() - launchStart }));
+    });
+    assert.equal(launchResult.code, 0);
+    assert.ok(launchResult.elapsedMs < 950, `Launcher must exit immediately without waiting for child (${launchResult.elapsedMs}ms)`);
+
+    let markerText = '';
+    for (let i = 0; i < 40; i++) {
+      if (existsSync(marker)) {
+        markerText = await readFile(marker, 'utf8');
+        if (markerText) break;
+      }
+      await new Promise((r) => setTimeout(r, 120));
+    }
+    assert.ok(markerText.length > 0, 'Target child executable did not finish launching');
+    const [childCwd, childArgs] = markerText.split('\n');
+    assert.equal(childCwd.toLowerCase(), pkgDir.toLowerCase());
+    assert.equal(childArgs, '--extra-flag=한글확인');
+
+    // Incompatible minReader must block launch with Korean message and preserve records
+    await unlink(marker);
+    await writeFile(
+      join(profile, 'data/profile-format.json'),
+      JSON.stringify({ minReader: 6, minAppVersion: '0.1.18' }),
+    );
+    const readerErr = join(root, 'reader-err.txt');
+    const blockedReader = spawnSync(launcherExe, ['--no-dialog', `--error-out=${readerErr}`], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env: { ...env, NAGNEON_TEST_MARKER: marker },
+    });
+    assert.equal(blockedReader.status, 1);
+    const readerErrText = await readFile(readerErr, 'utf8');
+    assert.match(readerErrText, /reader 6/);
+    assert.match(readerErrText, /기존 저장 기록/);
+    assert.equal(existsSync(marker), false);
+
+    // Tampered archive must block launch before spawning child
+    await writeFile(
+      join(profile, 'data/profile-format.json'),
+      JSON.stringify({ minReader: 5, minAppVersion: '0.1.18' }),
+    );
+    const origAsar = await readFile(join(pkgDir, 'resources/app.asar'));
+    await writeFile(join(pkgDir, 'resources/app.asar'), 'tampered-asar-bytes');
+    const hashErr = join(root, 'hash-err.txt');
+    const blockedTamper = spawnSync(launcherExe, ['--no-dialog', `--error-out=${hashErr}`], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env: { ...env, NAGNEON_TEST_MARKER: marker },
+    });
+    assert.equal(blockedTamper.status, 1);
+    assert.match(await readFile(hashErr, 'utf8'), /해시/);
+    assert.equal(existsSync(marker), false);
+
+    // Restoring archive makes launcher valid again
+    await writeFile(join(pkgDir, 'resources/app.asar'), origAsar);
+    const recovered = spawnSync(launcherExe, ['--check-only'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      timeout: 15000,
+      env,
+    });
+    assert.equal(recovered.status, 0);
+  },
+);
