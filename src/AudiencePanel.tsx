@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Users, Trash2 } from 'lucide-react';
+import { Award, Lock, Trash2, Users } from 'lucide-react';
 import { api } from './api';
 import type { Persona, State } from './types';
 import { presenceLabel } from './Discovery';
@@ -26,6 +26,14 @@ function ViewerCard({
     lastRemoteNote.current = remote;
     if (!dirty) setNote(remote);
   }, [member?.note, dirty]);
+
+  const profileUnlocked = Boolean(person.system || person.profileUnlocked);
+  const relationsUnlocked = Boolean(person.system || person.relationsUnlocked);
+  const profileCost = state.economy.rules?.prices?.profile ?? 30;
+  const relationsCost = state.economy.rules?.prices?.relations ?? 25;
+  const wallet = state.economy.wallets[person.id];
+  const badge = state.economy.lounge?.viewerBadges?.[person.id];
+
   async function act(path: string, body?: unknown, method?: string) {
     onError('');
     setPending(true);
@@ -39,6 +47,7 @@ function ViewerCard({
       setPending(false);
     }
   }
+
   return (
     <section className="panel persona-card" aria-label={`${person.name} 관객`}>
       <span className="avatar large" style={{ color: person.color, background: person.color + '19' }}>
@@ -47,18 +56,96 @@ function ViewerCard({
       <span className="status-pill">
         {person.id === state.settings.managerId ? '매니저' : presenceLabel(state.audience.presence[person.id])}
       </span>
-      <h2>{person.name}</h2>
+      <h2>
+        {person.name}
+        {badge && (
+          <span className="viewer-gratitude-badge">
+            <Award size={11} /> {badge.label}
+          </span>
+        )}
+      </h2>
       {member?.aliases?.length > 0 && (
         <p className="field-note">이전 이름: {member.aliases.map((a) => a.name).join(' → ')}</p>
       )}
-      <p>{person.personality || '함께 대화를 나누면 성격과 취향이 드러납니다.'}</p>
-      {person.values && <p>{person.values}</p>}
-      {member?.origin?.label && <span className="status-pill">{member.origin.label}</span>}
-      <div className="tags">
-        <span>함께한 방송 {member?.sessions || 0}회</span>
-        <span>시청 {Math.floor((member?.seconds || 0) / 60)}분</span>
-        {typeof member?.recognized === 'number' && <span>호명 {member.recognized}회</span>}
-      </div>
+
+      {profileUnlocked ? (
+        <>
+          <p>{person.personality || '함께 대화를 나누면 성격과 취향이 드러납니다.'}</p>
+          {person.values && <p>{person.values}</p>}
+          {member?.origin?.label && <span className="status-pill">{member.origin.label}</span>}
+          <div className="tags">
+            <span>함께한 방송 {member?.sessions || 0}회</span>
+            <span>시청 {Math.floor((member?.seconds || 0) / 60)}분</span>
+            {typeof member?.recognized === 'number' && <span>호명 {member.recognized}회</span>}
+            {wallet && !wallet.locked && (
+              <span>
+                소지금 {wallet.balance ?? 0}P ({wallet.mood || '보통'})
+              </span>
+            )}
+            {wallet?.patronage && (
+              <span>
+                {wallet.patronage.styleLabel} · 공개 후원 {wallet.patronage.count}회 ({wallet.patronage.total}P)
+              </span>
+            )}
+          </div>
+          {!person.system && (
+            relationsUnlocked ? (
+              <div className="field-note">
+                관객 관계:{' '}
+                {Object.keys(member?.peers || {}).length === 0
+                  ? '아직 다른 관객과 교류 기록이 없어요.'
+                  : Object.entries(member?.peers || {})
+                      .map(([peerId, score]) => {
+                        const peerName = state.settings.personas.find((x) => x.id === peerId)?.name || peerId;
+                        return `${peerName} (${Math.round(score * 100)}%)`;
+                      })
+                      .join(' · ')}
+              </div>
+            ) : (
+              <div className="feature-buttons">
+                <button
+                  className="secondary"
+                  disabled={pending || state.economy.balance < relationsCost}
+                  onClick={() =>
+                    void act(`audience/${person.id}/unlock`, {
+                      kind: 'relations',
+                      requestId: crypto.randomUUID(),
+                    })
+                  }
+                >
+                  <Lock size={13} /> 관객 관계 열람 ({relationsCost}P)
+                </button>
+              </div>
+            )
+          )}
+        </>
+      ) : (
+        <div className="locked-profile-box">
+          <div className="tags">
+            <span>함께한 방송 {member?.sessions || 0}회</span>
+            <span>시청 {Math.floor((member?.seconds || 0) / 60)}분</span>
+          </div>
+          <p className="field-note" style={{ margin: 0 }}>
+            성향, 가치관, 유입 배경, 소지금 감각은 숨겨져 있어요. 방송으로 모은 포인트로 열람할 수 있습니다.
+          </p>
+          <button
+            className="primary"
+            disabled={pending || state.economy.balance < profileCost}
+            onClick={() =>
+              void act(`audience/${person.id}/unlock`, {
+                kind: 'profile',
+                requestId: crypto.randomUUID(),
+              })
+            }
+          >
+            <Lock size={13} /> 성향 · 정보 열람 ({profileCost}P)
+          </button>
+          {state.economy.balance < profileCost && (
+            <small className="muted">보유 {state.economy.balance}P · {profileCost}P가 필요해요</small>
+          )}
+        </div>
+      )}
+
       <label>
         나만의 메모
         <textarea
@@ -146,15 +233,16 @@ export function AudiencePanel({ state, onError }: { state: State; onError: (text
             <Users size={18} />
             <b>방송에서 만난 사람들</b>
           </div>
-          <span>{viewers.length}명</span>
+          <span>
+            {viewers.length}명 · 보유 {state.economy.balance}P
+          </span>
         </div>
         <p>
           에고서치(바깥 커뮤니티)에서 내 방송을 보고 관심이 생긴 주민이 자연스럽게 들르거나, 방송 중
           바로 새로운 관객을 초대할 수 있습니다.
         </p>
         <p className="field-note">
-          이름과 성향을 미리 고를 수 없어요. 함께한 대화로 취향이 달라지거나 스스로 닉네임을
-          바꾸기도 합니다. 만난 관객의 성향과 유입 배경은 별도 비용 없이 바로 확인할 수 있어요.
+          첫 만남 초대는 무료예요. 다만 각 관객의 숨겨진 성향과 유입 배경, 다른 관객과의 관계는 방송을 통해 모은 포인트로 열람할 수 있습니다.
         </p>
         <button
           className="primary"

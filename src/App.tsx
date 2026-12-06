@@ -16,7 +16,6 @@ import {
   Gamepad2,
   LayoutDashboard,
   MessageCircle,
-  MessageSquare,
   Mic,
   Monitor,
   Pause,
@@ -35,7 +34,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { DonationBadge } from './DonationBadge';
-import { DonationToast, DonationHistory } from './Donations';
+import { BroadcastRecapModal, DonationHistory, DonationToast, SessionGoalBar } from './Donations';
 import { HotClips } from './HotClips';
 import { SettingsDialog } from './SettingsDialog';
 import { AudiencePanel } from './AudiencePanel';
@@ -50,7 +49,8 @@ import { useMedia } from './useMedia';
 import { useChatFollow } from './useChatFollow';
 import { useChatHistory } from './useChatHistory';
 import { useStudioState } from './useStudioState';
-import type { Message, Settings } from './types';
+import { compressChatMessages, viewerMicroCues, type ViewerMicroCue } from './chat-ux';
+import type { Message, Settings, State } from './types';
 import { createNavigationHistory, type NavigationDirection } from '../shared/navigation-history.js';
 import { subscribeNavigationInputs } from '../shared/navigation-input.js';
 
@@ -61,10 +61,14 @@ const ChatLine = memo(function ChatLine({
   message,
   moderate,
   managerId,
+  badgeLabel,
+  cue,
 }: {
   message: Message;
   moderate?: (action: string, id: string) => void;
   managerId: string;
+  badgeLabel?: string;
+  cue?: ViewerMicroCue;
 }) {
   return (
     <div className={'chat-line ' + message.kind} data-message-id={message.id}>
@@ -73,15 +77,16 @@ const ChatLine = memo(function ChatLine({
         <strong style={{ color: message.color }}>
           {message.personaId === managerId && <Shield size={12} />} {message.name}
         </strong>
-        <DonationBadge donation={message.donation} />
+        {badgeLabel && <span className="viewer-gratitude-badge">{badgeLabel}</span>}
+        {cue?.isFirstVisit && <span className="chat-micro-tag">NEW</span>}
+        {cue?.priorAlias && <span className="chat-micro-tag">구 {cue.priorAlias}</span>}
+        {cue?.noteWhisper && <span className="chat-note-whisper">{cue.noteWhisper}</span>}
+        <DonationBadge
+          donation={message.donation}
+          tier={message.donationTier}
+          combo={message.donationCombo}
+        />
         <span className="chat-text">{message.transcription?.correction?.text || message.text}</span>
-        {message.transcription?.correction && (
-          <details className="transcript-origin">
-            <summary>음성 교정</summary>
-            <p>인식 원문: {message.text}</p>
-            <p>맥락으로 추정한 교정이에요.</p>
-          </details>
-        )}
       </div>
       {moderate && (
         <button
@@ -95,6 +100,52 @@ const ChatLine = memo(function ChatLine({
     </div>
   );
 });
+
+function renderChatItems(
+  messages: Message[],
+  state: State,
+  {
+    publicMode,
+    moderate,
+    managerId,
+    viewerBadges,
+  }: {
+    publicMode: boolean;
+    moderate?: (action: string, id: string) => void;
+    managerId: string;
+    viewerBadges: Record<string, { label: string }>;
+  },
+) {
+  const seenViewerIds = new Set<string>();
+  return compressChatMessages(messages).map((item) => {
+    if (item.kind === 'chant') {
+      const namesLabel =
+        item.names.length <= 2
+          ? item.names.join(', ')
+          : `${item.names.slice(0, 2).join(', ')} 외 ${item.names.length - 2}명`;
+      return (
+        <div className="chat-chant-chip" key={item.id}>
+          <span className="chat-time">{time(item.time)}</span>
+          <span className="chat-chant-label">{item.label}</span>
+          <b>×{item.count}</b>
+          {namesLabel && <small>{namesLabel}</small>}
+        </div>
+      );
+    }
+    const m = item.message;
+    const cue = viewerMicroCues(m, state, { publicMode, seenViewerIds });
+    return (
+      <ChatLine
+        key={m.id}
+        message={m}
+        moderate={moderate}
+        managerId={managerId}
+        badgeLabel={m.personaId !== 'anonymous' ? viewerBadges[m.personaId]?.label : undefined}
+        cue={cue}
+      />
+    );
+  });
+}
 
 export function App() {
   const overlay = location.pathname === '/overlay';
@@ -113,6 +164,10 @@ export function App() {
   const [initialGuide, setInitialGuide] = useState<boolean | null>(null);
   const [overlayTransparency, setOverlayTransparency] = useState(0);
   const [donationsOpen, setDonationsOpen] = useState(false);
+  const [donationsTab, setDonationsTab] = useState<'history' | 'lounge' | 'recap'>('history');
+  const [recapModalOpen, setRecapModalOpen] = useState(false);
+  const wasRunningRef = useRef(false);
+  const seenRecapIdRef = useRef<string | null>(null);
   const [externalStripOpen, setExternalStripOpen] = useState(false);
   const [tabHistory] = useState(() => createNavigationHistory('studio'));
 
@@ -164,6 +219,27 @@ export function App() {
   useEffect(() => {
     if (state && initialGuide === null) setInitialGuide(state.onboarding?.status === 'new');
   }, [state, initialGuide]);
+
+  useEffect(() => {
+    if (overlay || !state) return;
+    if (state.running) {
+      wasRunningRef.current = true;
+      return;
+    }
+    const recap = state.lastRecap;
+    if (
+      wasRunningRef.current &&
+      recap &&
+      recap.sessionId !== seenRecapIdRef.current &&
+      (recap.durationSeconds >= 60 || recap.donationCount > 0 || recap.clips.length > 0)
+    ) {
+      wasRunningRef.current = false;
+      seenRecapIdRef.current = recap.sessionId;
+      setRecapModalOpen(true);
+    } else if (!state.running) {
+      wasRunningRef.current = false;
+    }
+  }, [overlay, state?.running, state?.lastRecap?.sessionId]);
 
   useEffect(() => window.backseat?.onOverlayState(setThrough), []);
 
@@ -262,10 +338,18 @@ export function App() {
   const obsPhase = state.obsInput?.phase;
   const extPhase = state.externalChat?.phase;
 
+  const activeTheme = state.economy.lounge?.activeTheme || 'default';
+  const sessionGoal = state.economy.lounge?.sessionGoal || 150;
+  const viewerBadges = state.economy.lounge?.viewerBadges || {};
+  const sessionDonationTotal = state.messages
+    .filter((m) => m.kind === 'donation')
+    .reduce((sum, m) => sum + (m.donation?.amount || 0), 0);
+
   if (overlay)
     return (
       <div
         className="overlay-shell"
+        data-studio-theme={activeTheme}
         style={{ '--overlay-opacity': 1 - overlayTransparency / 100 } as CSSProperties}
       >
         {s.overlayMode === 'public' && (
@@ -303,27 +387,29 @@ export function App() {
             </button>
           </div>
         </div>
-        <label className="overlay-opacity" data-overlay-interactive>
-          투명도{' '}
-          <input
-            type="range"
-            min={0}
-            max={90}
-            step={5}
-            value={overlayTransparency}
-            onChange={(e) => setOverlayTransparency(Number(e.target.value))}
-            aria-label="오버레이 투명도"
-          />
-          <output>{overlayTransparency}%</output>
-        </label>
+        {!through && (
+          <label className="overlay-opacity" data-overlay-interactive>
+            투명도{' '}
+            <input
+              type="range"
+              min={0}
+              max={90}
+              step={5}
+              value={overlayTransparency}
+              onChange={(e) => setOverlayTransparency(Number(e.target.value))}
+              aria-label="오버레이 투명도"
+            />
+            <output>{overlayTransparency}%</output>
+          </label>
+        )}
+        <SessionGoalBar messages={state.messages} goal={sessionGoal} now={now} />
         <div className="overlay-chat">
-          {!state.running && <p className="muted">방송 대기 중</p>}
-          {state.messages
-            .filter(showMessage)
-            .slice(-60)
-            .map((m) => (
-              <ChatLine key={m.id} message={m} managerId={s.managerId} />
-            ))}
+          {!state.running && state.messages.length === 0 && <p className="muted">방송 대기 중</p>}
+          {renderChatItems(state.messages.filter(showMessage).slice(-60), state, {
+            publicMode: s.overlayMode === 'public',
+            managerId: s.managerId,
+            viewerBadges,
+          })}
           <div ref={chatEnd} />
         </div>
         {chatFollow.unread && (
@@ -371,7 +457,7 @@ export function App() {
   }[tab] || { title: '방송실', desc: '' };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-studio-theme={activeTheme}>
       <aside className="sidebar">
         <a className="brand" href="/">
           <Brand />
@@ -431,23 +517,25 @@ export function App() {
             <b>{pageMeta.title}</b>
           </div>
           <div className="top-status">
-            <button
-              className="ai-status-link"
-              title="클릭하여 AI 호출 일시 차단/재개 전환"
-              onClick={() =>
-                void action('ai/policy', { paused: !state.ai?.policy.paused }, 'PATCH')
-              }
-            >
-              {!connected
-                ? 'AI 상태 확인 불가'
-                : state.ai?.policy.paused
-                  ? 'AI 호출 차단됨 (클릭해 재개)'
-                  : state.ai?.active.length
-                    ? `AI ${state.ai.active.length}개 실행 중`
-                    : state.ai?.policy.background
-                      ? 'AI 정상 · 바깥 활동 ON'
-                      : 'AI 정상 · 바깥 활동 OFF'}
-            </button>
+            {(!connected || state.ai?.policy.paused || !state.running) && (
+              <button
+                className="ai-status-link"
+                title="클릭하여 AI 호출 일시 차단/재개 전환"
+                onClick={() =>
+                  void action('ai/policy', { paused: !state.ai?.policy.paused }, 'PATCH')
+                }
+              >
+                {!connected
+                  ? 'AI 상태 확인 불가'
+                  : state.ai?.policy.paused
+                    ? 'AI 호출 차단됨 (클릭해 재개)'
+                    : state.ai?.active.length
+                      ? `AI ${state.ai.active.length}개 실행 중`
+                      : state.ai?.policy.background
+                        ? 'AI 정상 · 바깥 활동 ON'
+                        : 'AI 정상 · 바깥 활동 OFF'}
+              </button>
+            )}
             <button
               className="text-button"
               style={{ fontSize: 12 }}
@@ -471,8 +559,14 @@ export function App() {
               <h1>{pageMeta.title}</h1>
               <p>{pageMeta.desc}</p>
             </div>
-            <button className="secondary" onClick={() => setDonationsOpen(true)}>
-              받은 후원
+            <button
+              className="secondary"
+              onClick={() => {
+                setDonationsTab('history');
+                setDonationsOpen(true);
+              }}
+            >
+              보유 {state.economy.balance}P · 받은 후원
             </button>
             <button className="secondary" onClick={() => void openOverlay()}>
               <Clapperboard size={16} /> 오버레이 <ArrowUpRight size={15} />
@@ -529,14 +623,14 @@ export function App() {
                 </div>
                 <div className="stat">
                   <span>
-                    에고서치 · 클립 <Sparkles size={15} />
+                    보유 포인트 · 오늘 후원 <Sparkles size={15} />
                   </span>
                   <b>
-                    {state.social?.threads ?? 0}
-                    <small>글</small> / {state.clips.length}
-                    <small>클립</small>
+                    {state.economy.balance}
+                    <small>P</small> / +{sessionDonationTotal}
+                    <small>P</small>
                   </b>
-                  <em>바깥 반응과 픽 누적</em>
+                  <em>라운지에서 테마·배지·성향 열람</em>
                 </div>
               </div>
 
@@ -582,7 +676,7 @@ export function App() {
                               ? '선택한 OBS 장면을 함께 보고 있어요.'
                               : s.category === 'just-chatting'
                                 ? '방송을 시작하고 키보드나 마이크로 인사해보세요. 화면은 선택 사항이에요.'
-                                : '게임 화면을 연결하면 관객들이 함께 보기 시작해요.'}
+                                : '화면을 연결하면 관객이 함께 봅니다.'}
                           </p>
                           <button
                             className="primary"
@@ -822,9 +916,7 @@ export function App() {
                         </span>
                         <b>방송 입력 · 상태</b>
                       </div>
-                      <span className={'status-pill ' + (state.busy ? 'working' : '')}>
-                        {state.busy ? '채팅 생성 중' : state.running ? 'ON AIR' : '대기 중'}
-                      </span>
+                      <span className="status-pill">{state.running ? 'ON AIR' : '대기 중'}</span>
                     </div>
                     <div className="perception-body">
                       <div className="game-tile">
@@ -868,32 +960,34 @@ export function App() {
                     />
                   </section>
 
-                  <section className="panel crew">
-                    <div className="panel-heading">
-                      <div>
-                        <Users size={16} />
-                        <b>오늘의 관객</b>
-                        <span className="count">{present.filter((p) => !p.system).length}</span>
-                      </div>
-                      <button className="text-button" onClick={() => navigateTab('audience')}>
-                        모두 보기 <ChevronRight size={14} />
-                      </button>
-                    </div>
-                    <div className="crew-list">
-                      {present.slice(0, 5).map((p) => (
-                        <div key={p.id}>
-                          <span
-                            className="avatar"
-                            style={{ color: p.color, background: p.color + '19' }}
-                          >
-                            {p.name[0]}
-                          </span>
-                          <b>{p.name}</b>
-                          <small>{p.id === s.managerId ? '매니저' : '관객'}</small>
+                  {!state.running && (
+                    <section className="panel crew">
+                      <div className="panel-heading">
+                        <div>
+                          <Users size={16} />
+                          <b>오늘의 관객</b>
+                          <span className="count">{present.filter((p) => !p.system).length}</span>
                         </div>
-                      ))}
-                    </div>
-                  </section>
+                        <button className="text-button" onClick={() => navigateTab('audience')}>
+                          모두 보기 <ChevronRight size={14} />
+                        </button>
+                      </div>
+                      <div className="crew-list">
+                        {present.slice(0, 5).map((p) => (
+                          <div key={p.id}>
+                            <span
+                              className="avatar"
+                              style={{ color: p.color, background: p.color + '19' }}
+                            >
+                              {p.name[0]}
+                            </span>
+                            <b>{p.name}</b>
+                            <small>{p.id === s.managerId ? '매니저' : '관객'}</small>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  )}
                 </div>
 
                 <aside className="panel chat-panel">
@@ -915,9 +1009,10 @@ export function App() {
                   </div>
                   <div className="chat-room-label">
                     <span className="dot green" />
-                    {s.mode === 'rehearsal' ? '리허설 채팅' : '관객들과 함께하는 나만의 방송'}
+                    {s.mode === 'rehearsal' ? '리허설 채팅' : s.title || '라이브 채팅'}
                     <ChatBriefing state={state} now={now} />
                   </div>
+                  <SessionGoalBar messages={state.messages} goal={sessionGoal} now={now} />
                   <div className="pinned">
                     <Shield size={17} />
                     <div>
@@ -942,21 +1037,28 @@ export function App() {
                         {chatHistory.error && <p role="alert">{chatHistory.error}</p>}
                       </div>
                     )}
+                    {state.running &&
+                      !chatHistory.hasMore &&
+                      state.previousEnding?.endingBeat &&
+                      state.previousEnding.sessionId !== state.sessionId && (
+                        <div className="previous-ending-divider">
+                          지난 방송 ({state.previousEnding.date}) · &ldquo;
+                          {state.previousEnding.endingBeat}&rdquo;
+                        </div>
+                      )}
                     {shownMessages.length === 0 && (
                       <div className="chat-empty">
                         <MessageCircle size={30} />
-                        <b>채팅창이 곧 북적일 거예요</b>
-                        <p>방송을 시작하고 관객에게 인사해보세요.</p>
+                        <b>채팅 대기 중</b>
+                        <p>방송을 시작하면 채팅이 올라옵니다.</p>
                       </div>
                     )}
-                    {shownMessages.map((m) => (
-                      <ChatLine
-                        key={m.id}
-                        message={m}
-                        moderate={moderate}
-                        managerId={s.managerId}
-                      />
-                    ))}
+                    {renderChatItems(shownMessages, state, {
+                      publicMode: false,
+                      moderate,
+                      managerId: s.managerId,
+                      viewerBadges,
+                    })}
                     <div ref={chatEnd} />
                   </div>
                   {(chatFollow.unread || chatHistory.pausedTail) && (
@@ -1022,18 +1124,8 @@ export function App() {
                     </div>
                     <div className="compose-hint">
                       <span>
-                        <Shield size={12} />{' '}
-                        {state.running && state.busy && state.queued === 0
-                          ? `${manager?.name} 관리 중 · 관객 반응 중...`
-                          : `${manager?.name} 관리 중`}
+                        <Shield size={12} /> {manager?.name} 관리 중
                       </span>
-                      <button
-                        className="text-button"
-                        disabled={!state.running}
-                        onClick={() => media.say('여기서 막혔는데 힌트 좀 부탁해요')}
-                      >
-                        훈수 요청 <MessageSquare size={12} />
-                      </button>
                     </div>
                   </div>
                 </aside>
@@ -1084,11 +1176,38 @@ export function App() {
 
       {donationsOpen && (
         <DonationHistory
+          state={state}
+          initialTab={donationsTab}
           onClose={() => setDonationsOpen(false)}
+          onOpenClips={() => {
+            setDonationsOpen(false);
+            setCommunitySection('clips');
+            navigateTab('community');
+          }}
           revision={
             (state.economy.ledger.at(-1)?.id || '') +
-            s.personas.map((p) => p.id + ':' + p.name).join('|')
+            s.personas.map((p) => p.id + ':' + p.name).join('|') +
+            ':' +
+            state.economy.balance
           }
+        />
+      )}
+
+      {recapModalOpen && state.lastRecap && (
+        <BroadcastRecapModal
+          recap={state.lastRecap}
+          balance={state.economy.balance}
+          onClose={() => setRecapModalOpen(false)}
+          onOpenLounge={() => {
+            setRecapModalOpen(false);
+            setDonationsTab('lounge');
+            setDonationsOpen(true);
+          }}
+          onOpenClips={() => {
+            setRecapModalOpen(false);
+            setCommunitySection('clips');
+            navigateTab('community');
+          }}
         />
       )}
 

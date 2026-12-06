@@ -42,7 +42,7 @@ export const Observation = z.object({
   clipPicks:z.array(z.object({personaId:short(40),title:short(100),reason:short(240),signature:short(160),soundId:z.string().trim().max(80).default(''),speechId:z.string().trim().max(100).default('')})).max(2).default([]),
   game: z.string().max(120), scene: z.string().max(600), confidence: z.number().min(0).max(1),
   excitement: z.number().min(0).max(1),
-  positiveMoment:z.object({positive:z.boolean(),impact:z.number().min(0).max(1),reason:z.string().max(200),signature:z.string().max(160),supporters:z.array(short(40)).max(8),donations:z.array(z.object({personaId:short(40),message:z.string().trim().max(200),anonymous:z.boolean()})).max(2).default([])}).default({positive:false,impact:0,reason:'',signature:'',supporters:[],donations:[]}),
+  positiveMoment:z.object({positive:z.boolean(),impact:z.number().min(0).max(1),reason:z.string().max(200),signature:z.string().max(160),supporters:z.array(short(40)).max(8),donations:z.array(z.object({personaId:short(40),message:z.string().trim().max(200),anonymous:z.boolean(),amount:z.number().int().min(10).max(200).nullable().optional()})).max(2).default([])}).default({positive:false,impact:0,reason:'',signature:'',supporters:[],donations:[]}),
   post:z.object({title:short(100),body:short(1000)}).nullable().default(null),
   sceneObserved:z.boolean().optional(),
   messages: z.array(z.object({ meme:z.boolean().default(false), personaId: short(40), text: short(240), kind: z.enum(['chat','notice']), spoiler: z.boolean(),replyTo:z.string().uuid().nullable().optional(),advice:z.boolean().default(false),intent:z.enum(['reaction','reply','initiative','moderation']).optional(),donationFollowup:z.boolean().optional() })).max(8)

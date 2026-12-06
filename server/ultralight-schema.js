@@ -134,7 +134,10 @@ const positiveMomentProp = {
   additionalProperties: false,
   required: ['positive', 'impact', 'reason', 'signature', 'supporters', 'donations'],
   properties: {
-    positive: { type: 'boolean', description: '함께 웃거나 의미 있는 긍정 교류/사건일 때만 true' },
+    positive: {
+      type: 'boolean',
+      description: '함께 웃거나 서사적으로 의미 있는 긍정 교류/사건일 때만 true',
+    },
     impact: { type: 'number', minimum: 0, maximum: 1 },
     reason: { type: 'string', maxLength: 200 },
     signature: { type: 'string', maxLength: 160 },
@@ -142,14 +145,20 @@ const positiveMomentProp = {
     donations: {
       type: 'array',
       maxItems: 2,
+      description:
+        '후원은 관객에게도 큰 마음을 먹어야 하는 드문 결정(대부분 []). 성향·소지금·분위기·서사가 무르익었을 때만 자율 판단해 제안',
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['personaId', 'message', 'anonymous'],
+        required: ['personaId', 'message', 'anonymous', 'amount'],
         properties: {
           personaId: { type: 'string', minLength: 1, maxLength: 40 },
           message: { type: 'string', maxLength: 200 },
           anonymous: { type: 'boolean' },
+          amount: {
+            anyOf: [{ type: 'integer', minimum: 10, maximum: 200 }, { type: 'null' }],
+            description: '관객의 소지금 여유와 성향·감동 크기에 맞춰 스스로 정한 포인트(또는 null)',
+          },
         },
       },
     },

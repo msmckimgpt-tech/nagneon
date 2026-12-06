@@ -25,9 +25,40 @@ export type GalleryPost = {
   time: number;
   kind: string;
 };
+export type LoungeState = {
+  ownedThemes: string[];
+  activeTheme: string;
+  ownedChimes: string[];
+  activeChime: string;
+  chimeMuted: boolean;
+  sessionGoal: number;
+  viewerBadges: Record<string, { label: string; awardedAt: number }>;
+  stamps: Record<string, { label: string; at: number }>;
+};
+export type EconomyRules = {
+  prices?: { profile?: number; relations?: number; thought?: number; interview?: number };
+  lounge?: {
+    themes: { id: string; label: string; cost: number; desc: string }[];
+    chimes: { id: string; label: string; cost: number; desc: string }[];
+    viewerBadgeCost: number;
+    badgePresets: string[];
+    stampCost: number;
+    stampPresets: string[];
+  };
+};
 export type EconomyState = {
   balance: number;
-  wallets: Record<string, { balance: number; cap: number; nextRefillAt: number | null }>;
+  wallets: Record<
+    string,
+    {
+      balance?: number;
+      cap: number;
+      nextRefillAt?: number | null;
+      locked?: boolean;
+      mood?: string;
+      patronage?: { count: number; total: number; maxAmount: number; styleLabel: string };
+    }
+  >;
   ledger: {
     id: string;
     at: number;
@@ -36,7 +67,12 @@ export type EconomyState = {
     text: string;
     name?: string;
     personaId?: string;
+    anonymous?: boolean;
+    tier?: number;
+    combo?: number;
   }[];
+  lounge?: LoungeState;
+  rules?: EconomyRules;
 };
 export type Persona = {
   id: string;
@@ -50,6 +86,7 @@ export type Persona = {
   values?: string;
   system?: boolean;
   profileUnlocked?: boolean;
+  relationsUnlocked?: boolean;
 };
 export type Game = { id: string; name: string; genre: string; context: string; popularity: number };
 export type DiscoverySettings = {
@@ -97,6 +134,8 @@ export type Settings = {
 export type Message = {
   historySequence?: number;
   donation?: { amount: number; anonymous: boolean };
+  donationTier?: number;
+  donationCombo?: number;
   transcription?: {
     source: 'microphone';
     correction?: { text: string; confidence: number; reason: string; at: number };
@@ -124,7 +163,33 @@ export type SoundState = {
 // A stopped broadcast may retain its last ID; initial/failed starts have none.
 export type BroadcastSessionState =
   { running: true; sessionId: string } | { running: false; sessionId: string | null };
+export type BroadcastRecap = {
+  sessionId: string;
+  endedAt: number;
+  durationSeconds: number;
+  game: string;
+  title: string;
+  totalPoints: number;
+  donationCount: number;
+  anonymousCount: number;
+  maxCombo: number;
+  chatCount: number;
+  publicMvp: { personaId: string; name: string; total: number } | null;
+  allMvp?: { personaId: string; name: string; total: number; hasAnonymous?: boolean } | null;
+  endingBeat?: string;
+  endingWitnessNames?: string[];
+  clips: { id: string; title: string; creatorName: string | null; reason: string }[];
+};
+export type PreviousEnding = {
+  sessionId: string;
+  date: string;
+  endedAt: number;
+  endingBeat: string;
+  witnessCount: number;
+};
 export type State = BroadcastSessionState & {
+  lastRecap?: BroadcastRecap | null;
+  previousEnding?: PreviousEnding | null;
   microphone?: { deviceId: string; label: string };
   nativeAudio?: {
     inputEpoch?: string;
@@ -249,6 +314,8 @@ export type State = BroadcastSessionState & {
         aliases: { name: string; at: number }[];
         recognized?: number;
         affinity?: number;
+        preferences?: { text: string; reason: string; evidence: string; at: number }[];
+        peers?: Record<string, number>;
         origin?: { key: string; label: string; firstSeenAt: number };
         joinedAt?: number;
       }

@@ -330,7 +330,14 @@ function OutsideCommunity({
             <button className="text-button" onClick={() => reading.move(() => setSelected(null))}>
               ← 글 목록
             </button>
-            <h3>{selected.title}</h3>
+            <h3>
+              {selected.title}{' '}
+              {state.economy.lounge?.stamps?.[`thread:${selected.id}`] && (
+                <span className="host-stamp-badge">
+                  {state.economy.lounge.stamps[`thread:${selected.id}`].label}
+                </span>
+              )}
+            </h3>
             <small>
               <span className="social-author">
                 {selected.author}
@@ -344,6 +351,32 @@ function OutsideCommunity({
               <p className="muted">당시 남긴 이야기입니다. 현재 방송 근거로는 사용하지 않아요.</p>
             )}
             <div className="social-actions">
+              {!state.economy.lounge?.stamps?.[`thread:${selected.id}`] && (
+                <button
+                  className="secondary"
+                  disabled={
+                    busy ||
+                    state.economy.balance < (state.economy.rules?.lounge?.stampCost || 45)
+                  }
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api('economy/lounge/stamp', {
+                        requestId: crypto.randomUUID(),
+                        targetKind: 'thread',
+                        targetId: selected.id,
+                        label: '방장 인증',
+                      });
+                    } catch (e) {
+                      onError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  방장 인증 ({state.economy.rules?.lounge?.stampCost || 45}P)
+                </button>
+              )}
               <button
                 className="secondary"
                 disabled={busy}
@@ -423,7 +456,14 @@ function OutsideCommunity({
                     {data.communities.find((c) => c.id === post.communityId)?.name} ·{' '}
                     {post.kind === 'daily' ? '일상' : '방송 이야기'}
                   </span>
-                  <strong>{post.title}</strong>
+                  <strong>
+                    {post.title}
+                    {state.economy.lounge?.stamps?.[`thread:${post.id}`] && (
+                      <span className="host-stamp-badge" style={{ marginLeft: 6 }}>
+                        {state.economy.lounge.stamps[`thread:${post.id}`].label}
+                      </span>
+                    )}
+                  </strong>
                   <small>
                     <span className="social-author">
                       {post.author}

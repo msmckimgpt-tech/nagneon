@@ -58,13 +58,50 @@ export const AudienceData = obj({
 });
 const purchase = obj({
   id,
-  kind: z.enum(['profile', 'relations', 'thought', 'interview', 'contract', 'arrival']),
+  kind: z.enum([
+    'profile',
+    'relations',
+    'thought',
+    'interview',
+    'contract',
+    'arrival',
+    'theme',
+    'chime',
+    'badge',
+    'stamp',
+  ]),
   key: text,
   cost: number.int(),
   status: z.enum(['pending', 'completed', 'failed']),
   at: time,
   fingerprint: text,
   shares: z.record(actor, number.int()).optional(),
+});
+const LoungeState = obj({
+  ownedThemes: z.array(z.string().max(40)).default(['default']),
+  activeTheme: z.string().max(40).default('default'),
+  ownedChimes: z.array(z.string().max(40)).default(['classic']),
+  activeChime: z.string().max(40).default('classic'),
+  chimeMuted: z.boolean().default(true),
+  sessionGoal: z.number().int().min(50).max(5000).default(150),
+  viewerBadges: z
+    .record(
+      actor,
+      obj({
+        label: z.string().min(1).max(24),
+        awardedAt: time,
+      }),
+    )
+    .default({}),
+  stamps: z
+    .record(
+      z.string().min(1).max(120),
+      obj({
+        label: z.string().min(1).max(24),
+        at: time,
+      }),
+    )
+    .default({}),
 });
 export const EconomyData = obj({
   version: z.literal(1),
@@ -83,6 +120,8 @@ export const EconomyData = obj({
       anonymous: z.boolean().optional(),
       personaId: actor.optional(),
       name: z.string().max(100).optional(),
+      tier: z.number().int().min(1).max(3).optional(),
+      combo: z.number().int().min(1).optional(),
     }),
   ),
   purchases: z.array(purchase),
@@ -104,6 +143,7 @@ export const EconomyData = obj({
   moments: z.array(obj({ fingerprint: text, at: time, amount: number })),
   rewardBlockedUntil: time,
   lastRewardAt: time,
+  lounge: LoungeState.optional(),
 }).superRefine((value, ctx) => {
   for (const p of value.purchases)
     if (

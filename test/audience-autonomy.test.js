@@ -267,18 +267,31 @@ test('arrival is free, settles once, unlocks profile immediately and avoids leak
   for (const route of ['state', 'export']) {
     const payload = await (await req(service, route)).json();
     const publicPersona = payload.settings.personas.find((p) => p.id === id);
-    assert.match(publicPersona.personality, /PRIVATE_PERSONALITY/);
+    assert.equal(publicPersona.profileUnlocked, false);
+    assert.equal(publicPersona.personality, undefined);
     assert.equal(payload.autonomy.receipts?.[requestId]?.source, undefined);
   }
   const stream = await req(service, 'events');
   const reader = stream.body.getReader();
   const event = new TextDecoder().decode((await reader.read()).value);
   await reader.cancel();
-  assert.match(event, /PRIVATE_PERSONALITY/);
+  assert.ok(!event.includes('PRIVATE_PERSONALITY'));
   const again = await (await req(service, 'audience/arrive', { requestId })).json();
   assert.equal(again.personaId, id);
   assert.equal(raw(service).economy.balance, 200);
   assert.equal(service.studio.calls, 1);
+  assert.equal(service.studio.world.revealed(id, 'profile'), false);
+  assert.equal(service.studio.world.revealed(id, 'relations'), false);
+  const unlockProfile = await req(service, `audience/${id}/unlock`, {
+    kind: 'profile',
+    requestId: randomUUID(),
+  });
+  assert.equal(unlockProfile.status, 200);
+  const unlockRelations = await req(service, `audience/${id}/unlock`, {
+    kind: 'relations',
+    requestId: randomUUID(),
+  });
+  assert.equal(unlockRelations.status, 200);
   const publicState = await (await req(service, 'state')).json();
   assert.match(
     publicState.settings.personas.find((p) => p.id === id).personality,
@@ -519,6 +532,9 @@ test('viewer evolution needs witnessed speech and keeps notes, names and prior a
   await s.react({ speech: '요즘 식물 키우기에 빠졌어요' });
   assert.ok(!JSON.stringify(args).includes('SECRET_STREAMER_NOTE'));
   assert.equal(args.ambient.id, 'taste');
+  const lockedState = s.state();
+  assert.equal(lockedState.settings.personas.find((p) => p.id === id).values, undefined);
+  await req(service, `audience/${id}/unlock`, { kind: 'profile', requestId: randomUUID() });
   const publicState = s.state();
   assert.equal(publicState.settings.personas.find((p) => p.id === id).values, birth.values + '\n최근 변화: ' + change.preference);
   assert.equal(publicState.audience.members[id].note, 'SECRET_STREAMER_NOTE');

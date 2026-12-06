@@ -95,6 +95,7 @@ export function liveViewerContext(
     journal,
     clips,
     social,
+    economy,
     speech = '',
     sound,
     now = Date.now(),
@@ -121,6 +122,9 @@ export function liveViewerContext(
     const member = audience.members.find((m) => m.id === p.id);
     const privateMember = privateMembers[p.id] || member;
     const joinedAt = member?.joinedAt;
+    const walletData = !p.system && economy?.data?.wallets?.[p.id] ? economy.data.wallets[p.id] : null;
+    const patronage = !p.system && economy?.publicPatronage ? economy.publicPatronage(p.id) : null;
+    const gratitudeBadge = !p.system && economy?.data?.lounge?.viewerBadges?.[p.id]?.label;
     const witnessed = Number.isFinite(joinedAt)
       ? history.filter(
           (m) =>
@@ -134,6 +138,16 @@ export function liveViewerContext(
     packets[p.id] = {
       ...(social ? { heardFromCommunity: social.memory(p.id) } : {}),
       joinedAt,
+      ...(walletData
+        ? {
+            walletSense: {
+              balance: walletData.balance,
+              feeling: walletData.balance >= 140 ? '여유 있음' : walletData.balance >= 60 ? '보통' : '빠듯함',
+            },
+          }
+        : {}),
+      ...(patronage ? { publicPatronage: patronage } : {}),
+      ...(gratitudeBadge ? { gratitudeBadge } : {}),
       speechStyle: viewerSpeechStyle(p, privateMember),
       ...(privateMember?.speechStyleBoundary
         ? {

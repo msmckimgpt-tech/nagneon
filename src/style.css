@@ -844,6 +844,47 @@ main {
 .chat-text {
   color: var(--ui-chat-message-text);
 }
+.chat-micro-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ui-muted-text, #9298a4);
+  border: 1px solid var(--ui-panel-border, #2d313a);
+}
+.chat-note-whisper {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10px;
+  color: var(--ui-muted-text, #9298a4);
+}
+.chat-chant-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ui-chat-line-notice-background, #ffffff06);
+  font-size: 11px;
+}
+.chat-chant-chip b {
+  color: var(--neon);
+  font-size: 11px;
+}
+.chat-chant-chip small {
+  color: var(--ui-muted-text, #9298a4);
+  font-size: 10px;
+}
+.previous-ending-divider {
+  margin: 4px 0 10px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--ui-panel-border, #2d313a);
+  font-size: 11px;
+  color: var(--ui-muted-text, #9298a4);
+}
 .delete-message {
   opacity: 0;
   position: absolute;

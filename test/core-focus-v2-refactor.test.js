@@ -246,7 +246,7 @@ test('SubscriptionSound + SoundScene + spectatorPicks wire system sound context 
   assert.equal(s.sound.context('momo')[0].systemSpeech, '보스 2페이즈 시작!');
 });
 
-test('0P viewer arrival is free and met viewers expose unlocked profile and relations immediately', async (t) => {
+test('0P viewer arrival is free while profile and relations stay hidden until unlocked with points', async (t) => {
   assert.equal(ARRIVAL_PRICE, 0);
   const service = await startServer({
     port: 0,
@@ -259,8 +259,8 @@ test('0P viewer arrival is free and met viewers expose unlocked profile and rela
           messages: [],
           arrival: {
             name: '신규단골',
-            personality: '즉시 공개되는 성격',
-            values: '즉시 공개되는 가치관',
+            personality: '즉시 공개되지 않는 숨은 성격',
+            values: '숨은 가치관',
             sociability: 0.6,
             expertise: 0.4,
           },
@@ -280,9 +280,18 @@ test('0P viewer arrival is free and met viewers expose unlocked profile and rela
   assert.equal(receipt.cost, 0);
   assert.equal(s.economy.data.balance, beforeBalance);
 
-  const publicPersona = s.world.publicSettings().personas.find((p) => p.id === receipt.personaId);
-  assert.equal(publicPersona.profileUnlocked, true);
-  assert.equal(publicPersona.personality, '즉시 공개되는 성격');
+  const lockedPersona = s.world.publicSettings().personas.find((p) => p.id === receipt.personaId);
+  assert.equal(lockedPersona.profileUnlocked, false);
+  assert.equal(lockedPersona.relationsUnlocked, false);
+  assert.equal(lockedPersona.personality, undefined);
+  assert.equal(s.world.publicAudience().members[receipt.personaId].peers, undefined);
+
+  s.world.unlockViewer(receipt.personaId, 'profile', randomUUID());
+  s.world.unlockViewer(receipt.personaId, 'relations', randomUUID());
+  const unlockedPersona = s.world.publicSettings().personas.find((p) => p.id === receipt.personaId);
+  assert.equal(unlockedPersona.profileUnlocked, true);
+  assert.equal(unlockedPersona.relationsUnlocked, true);
+  assert.equal(unlockedPersona.personality, '즉시 공개되지 않는 숨은 성격');
   assert.deepEqual(s.world.publicAudience().members[receipt.personaId].peers, {});
 });
 

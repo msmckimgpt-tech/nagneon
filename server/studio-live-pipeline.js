@@ -186,6 +186,7 @@ export function prepareLiveReaction(
       journal: studio.journal,
       social: studio.social,
       clips: studio.clips,
+      economy: studio.economy,
       speech,
       sound: studio.sound,
       now: capturedAt,
@@ -467,11 +468,20 @@ export function recordReactionExperience(
     visual: !!image,
     chatActivity: studio.messages.slice(-60),
   });
+  const hasSound = Boolean(
+    studio.sound?.events?.some(
+      (e) =>
+        !e.silent &&
+        studio.now() - e.endedAt >= -5000 &&
+        studio.now() - e.endedAt < 30000 &&
+        e.witnesses.some((id) => witnesses.includes(id)),
+    ),
+  );
   const donations = studio.economy.reward({
     observation,
     settings: studio.settings,
     audience: studio.audience,
-    hasInput: !stale && !chatDriven && (!!image || !!speech),
+    hasInput: !stale && !chatDriven && (!!image || !!speech || hasSound),
     paid: false,
   });
   for (const d of donations) studio.publishMessage(donationMessage(d));

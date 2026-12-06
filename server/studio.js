@@ -30,6 +30,7 @@ import { BroadcastChronicle } from './broadcast-chronicle.js';
 import { SpeechCapture } from './speech-screen.js';
 import { adviceIntent, liveAdvicePolicy } from './advice-intent.js';
 import { projectSpeech } from '../shared/speech-content.js';
+import { viewerSpeechStyle } from './viewer-speech-style.js';
 import {
   prepareReactionViewing,
   prepareLiveReaction,
@@ -86,6 +87,7 @@ export class Studio extends EventEmitter {
     this.inputLatency = new InputLatency(now);
     this.resetCounters();
     this.immediatePump = null;
+    this.closingTimers = [];
     this.timer = setInterval(() => this.pump(), 100);
     this.timer.unref();
     this.world = world;
@@ -137,6 +139,8 @@ export class Studio extends EventEmitter {
     this.speechInbox = new SpeechInbox();
     this.liveReaction = null;
     this.endedVideoSources = new Map();
+    this.lastRecap = null;
+    this.lastRecapPrivate = null;
     this.ambient?.reset();
     this.sound?.stop();
     this.viewing.reset();
@@ -189,9 +193,33 @@ export class Studio extends EventEmitter {
       settings: this.world?.publicSettings() || this.settings,
       autonomy: this.autonomy?.snapshot(),
       clips: this.clips.list(),
-      economy: this.economy.snapshot(this.settings.personas, {
-        sessionId: this.running ? this.sessionId : null,
-      }),
+      economy: this.economy.snapshot(
+        this.settings.personas,
+        {
+          sessionId: this.running ? this.sessionId : null,
+        },
+        this.world
+          ? {
+              unlockedProfiles: new Set(
+                this.settings.personas
+                  .filter((p) => !p.system && this.world.revealed(p.id, 'profile'))
+                  .map((p) => p.id),
+              ),
+            }
+          : {},
+      ),
+      lastRecap: this.lastRecap,
+      previousEnding: (() => {
+        const latest = this.chronicle?.data?.entries?.[0];
+        if (!latest?.endingBeat) return null;
+        return {
+          sessionId: latest.sessionId,
+          date: latest.date,
+          endedAt: latest.endedAt,
+          endingBeat: latest.endingBeat,
+          witnessCount: Array.isArray(latest.witnesses) ? latest.witnesses.length : 0,
+        };
+      })(),
       audience: this.world?.publicAudience() || {
         ...this.audience.data,
         communityActivity: undefined,
@@ -376,7 +404,41 @@ export class Studio extends EventEmitter {
     this.settings = next;
     this.publish();
   }
+  clearClosingTimers() {
+    for (const timer of this.closingTimers) clearTimeout(timer);
+    this.closingTimers = [];
+  }
+  scheduleClosingFarewells(speakers, stopEpoch) {
+    const shuffled = [...speakers].sort(() => this.random() - 0.5);
+    const maxCount = Math.min(3, shuffled.length);
+    if (maxCount <= 0) return;
+    const count = 1 + Math.floor(this.random() * maxCount);
+    const politePool = ['수고하셨습니다', '오늘 재밌었어요', '잘 자요', '들어가세요'];
+    const casualPool = ['수고함', '잘자', 'ㅇㅋ ㅂㅂ', '오늘 잼썼다', 'ㅂㅂ'];
+    const used = new Set();
+    let delay = 1200 + Math.floor(this.random() * 900);
+    for (const persona of shuffled.slice(0, count)) {
+      const style = viewerSpeechStyle(persona, this.audience.data.members[persona.id]);
+      const pool = style.register === 'polite' ? politePool : casualPool;
+      const available = pool.filter((item) => !used.has(item));
+      const choices = available.length ? available : pool;
+      const line = choices[Math.floor(this.random() * choices.length) % choices.length];
+      used.add(line);
+      const timer = setTimeout(() => {
+        this.closingTimers = this.closingTimers.filter((t) => t !== timer);
+        if (this.running || this.epoch !== stopEpoch) return;
+        const msg = this.prepareMessage(persona.id, line, 'chat');
+        this.chatHistory.record(msg);
+        this.messages.push(msg);
+        this.publish();
+      }, delay);
+      timer.unref?.();
+      this.closingTimers.push(timer);
+      delay += 900 + Math.floor(this.random() * 900);
+    }
+  }
   start() {
+    this.clearClosingTimers();
     this.backgroundScheduler.interrupt();
     if (this.running) return;
     if (this.settings.mode === 'live' && !this.provider.status().configured)
@@ -415,8 +477,19 @@ export class Studio extends EventEmitter {
     this.log(this.settings.mode === 'live' ? 'AI 방송 시작' : '리허설 시작');
     this.publish();
   }
-  stop() {
+  stop({ closing = false } = {}) {
+    this.clearClosingTimers();
     const wasRunning = this.running;
+    const closingSpeakers =
+      wasRunning && this.settings.mode === 'live'
+        ? (() => {
+            const active = this.settings.personas.filter(
+              (p) => p.enabled && !p.system && this.audience.presence?.[p.id] === 'active',
+            );
+            const nonManagers = active.filter((p) => p.id !== this.settings.managerId);
+            return nonManagers.length > 0 ? nonManagers : active;
+          })()
+        : [];
     this.backgroundScheduler?.interrupt();
     this.sound.stop();
     this.running = false;
@@ -465,25 +538,96 @@ export class Studio extends EventEmitter {
           const sessionMsgs = this.messages.filter(
             (m) => !m.fictional && m.time >= (this.startedAt ?? 0),
           );
+          const endedAt = this.now();
+          const durationSeconds = this.startedAt
+            ? Math.max(0, Math.floor((endedAt - this.startedAt) / 1000))
+            : 0;
+          const publicByDonor = new Map();
+          const allByDonor = new Map();
+          let maxCombo = 0;
+          let anonymousCount = 0;
+          for (const d of sessionDonations) {
+            maxCombo = Math.max(maxCombo, d.combo || 1);
+            if (d.anonymous) anonymousCount++;
+            else if (d.personaId) {
+              const cur = publicByDonor.get(d.personaId) || {
+                personaId: d.personaId,
+                name: d.name || '관객',
+                total: 0,
+              };
+              cur.total += d.amount || 0;
+              publicByDonor.set(d.personaId, cur);
+            }
+            if (d.personaId) {
+              const curAll = allByDonor.get(d.personaId) || {
+                personaId: d.personaId,
+                name: d.name || '관객',
+                total: 0,
+                hasAnonymous: false,
+              };
+              curAll.total += d.amount || 0;
+              if (d.anonymous) curAll.hasAnonymous = true;
+              allByDonor.set(d.personaId, curAll);
+            }
+          }
+          const publicMvp =
+            [...publicByDonor.values()].sort((a, b) => b.total - a.total)[0] || null;
+          const allMvp = [...allByDonor.values()].sort((a, b) => b.total - a.total)[0] || null;
+          const gameName =
+            this.observation?.game ||
+            this.settings.games.find((g) => g.id === this.settings.gameId)?.name ||
+            '';
           const lastStreamer = sessionMsgs
             .filter((m) => m.kind === 'streamer' && m.text?.trim())
             .at(-1);
           const endingJournal = lastStreamer
             ? this.journal.data.entries.find((e) => e.id === lastStreamer.id)
             : null;
+          const endingWitnessIds = endingJournal ? endingJournal.witnesses : sessionWitnesses;
+          const anonDonorIds = new Set(
+            sessionDonations.filter((d) => d.anonymous && d.personaId).map((d) => d.personaId),
+          );
+          const personaById = new Map(this.settings.personas.map((p) => [p.id, p]));
+          const endingWitnessNames = [];
+          for (const id of endingWitnessIds || []) {
+            if (id === 'anonymous' || anonDonorIds.has(id)) continue;
+            const p = personaById.get(id);
+            if (!p || p.system || endingWitnessNames.includes(p.name)) continue;
+            endingWitnessNames.push(p.name);
+            if (endingWitnessNames.length >= 8) break;
+          }
+          this.lastRecap = {
+            sessionId: endedSessionId,
+            endedAt,
+            durationSeconds,
+            game: gameName,
+            title: this.settings.title,
+            totalPoints: sessionDonations.reduce((sum, d) => sum + (d.amount || 0), 0),
+            donationCount: sessionDonations.length,
+            anonymousCount,
+            maxCombo,
+            chatCount: sessionMsgs.filter((m) => m.kind !== 'streamer').length,
+            publicMvp,
+            endingBeat: lastStreamer ? lastStreamer.text.trim().slice(0, 140) : '',
+            endingWitnessNames,
+            clips: sessionClips.slice(0, 2).map((c) => ({
+              id: c.id,
+              title: c.title,
+              creatorName: c.creator?.name || null,
+              reason: c.creator?.reason || c.scene || '',
+            })),
+          };
+          this.lastRecapPrivate = { allMvp };
           this.chronicle?.recordSession({
             sessionId: endedSessionId,
-            endedAt: this.now(),
-            game:
-              this.observation?.game ||
-              this.settings.games.find((g) => g.id === this.settings.gameId)?.name ||
-              '',
+            endedAt,
+            game: gameName,
             title: this.settings.title,
             messages: sessionMsgs,
             clips: sessionClips,
             donations: sessionDonations,
             witnesses: sessionWitnesses,
-            endingBeatWitnesses: endingJournal ? endingJournal.witnesses : sessionWitnesses,
+            endingBeatWitnesses: endingWitnessIds,
           });
         },
       ],
@@ -500,11 +644,15 @@ export class Studio extends EventEmitter {
     if (wasRunning) this.trace.session(this.sessionId, false);
     this.log('방송 종료 · 대기 반응 취소');
     this.publish();
+    if (!closing && wasRunning && this.settings.mode === 'live' && closingSpeakers.length > 0) {
+      this.scheduleClosingFarewells(closingSpeakers, this.epoch);
+    }
   }
   close() {
+    this.clearClosingTimers();
     this.ai.close();
     this.backgroundScheduler.close();
-    this.stop();
+    this.stop({ closing: true });
     clearInterval(this.timer);
   }
   prepareMessage(personaId, text, kind = 'chat') {

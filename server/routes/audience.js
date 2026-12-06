@@ -2,8 +2,97 @@ import { z } from 'zod';
 
 export function registerAudienceRoutes(app, { studio, economy, knowledge, journal }) {
   app.get('/api/donations', (_req, res) =>
-    res.json({ entries: economy.donationHistory(studio.settings.personas) }),
+    res.json({
+      entries: economy.donationHistory(studio.settings.personas),
+      recap: studio.lastRecap ? { ...studio.lastRecap, ...(studio.lastRecapPrivate || {}) } : null,
+    }),
   );
+  app.post('/api/audience/:id/unlock', (req, res) => {
+    if (!studio.world) throw new Error('관객 열람 기능을 사용할 수 없습니다.');
+    const id = z.string().max(40).parse(req.params.id);
+    const { kind, requestId } = z
+      .object({
+        kind: z.enum(['profile', 'relations']),
+        requestId: z.string().uuid(),
+      })
+      .strict()
+      .parse(req.body);
+    const receipt = studio.world.unlockViewer(id, kind, requestId);
+    studio.publish();
+    res.json({ ...receipt, state: studio.state() });
+  });
+  app.post('/api/economy/lounge/buy', (req, res) => {
+    const { requestId, itemKind, itemId } = z
+      .object({
+        requestId: z.string().uuid(),
+        itemKind: z.enum(['theme', 'chime']),
+        itemId: z.string().min(1).max(40),
+      })
+      .strict()
+      .parse(req.body);
+    const result = studio.world
+      ? studio.world.change((d) => economy.applyLoungeBuy(d.economy, requestId, itemKind, itemId))
+      : economy.buyLoungeItem(requestId, itemKind, itemId);
+    studio.publish();
+    res.json({ ...result, state: studio.state() });
+  });
+  app.post('/api/economy/lounge/equip', (req, res) => {
+    const patch = z
+      .object({
+        activeTheme: z.string().min(1).max(40).optional(),
+        activeChime: z.string().min(1).max(40).optional(),
+        chimeMuted: z.boolean().optional(),
+        sessionGoal: z.number().int().min(50).max(5000).optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const lounge = studio.world
+      ? studio.world.change((d) => economy.applyLoungeEquip(d.economy, patch))
+      : economy.equipLounge(patch);
+    studio.publish();
+    res.json({ lounge, state: studio.state() });
+  });
+  app.post('/api/economy/lounge/badge', (req, res) => {
+    const { requestId, personaId, label } = z
+      .object({
+        requestId: z.string().uuid(),
+        personaId: z.string().min(1).max(40),
+        label: z.string().trim().min(1).max(24),
+      })
+      .strict()
+      .parse(req.body);
+    const ctx = { settings: studio.settings, audience: studio.audience };
+    const result = studio.world
+      ? studio.world.change((d) =>
+          economy.applyViewerBadge(d.economy, requestId, personaId, label, ctx),
+        )
+      : economy.awardViewerBadge(requestId, personaId, label, ctx);
+    studio.publish();
+    res.json({ ...result, state: studio.state() });
+  });
+  app.post('/api/economy/lounge/stamp', (req, res) => {
+    const { requestId, targetKind, targetId, label } = z
+      .object({
+        requestId: z.string().uuid(),
+        targetKind: z.enum(['clip', 'thread']),
+        targetId: z.string().uuid(),
+        label: z.string().trim().min(1).max(24),
+      })
+      .strict()
+      .parse(req.body);
+    const exists =
+      targetKind === 'clip'
+        ? studio.clips.data.some((c) => c.id === targetId)
+        : Boolean(studio.social?.data()?.threads?.some((t) => t.id === targetId));
+    const ctx = { exists, blockedWords: studio.settings.blockedWords };
+    const result = studio.world
+      ? studio.world.change((d) =>
+          economy.applyStamp(d.economy, requestId, targetKind, targetId, label, ctx),
+        )
+      : economy.stampContent(requestId, targetKind, targetId, label, ctx);
+    studio.publish();
+    res.json({ ...result, state: studio.state() });
+  });
   app.post('/api/audience/arrive', async (req, res) => {
     const { requestId } = z.object({ requestId: z.string().uuid() }).strict().parse(req.body);
     const { source, ...receipt } = await studio.autonomy.requestArrival(requestId);
