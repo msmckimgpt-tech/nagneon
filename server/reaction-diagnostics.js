@@ -5,7 +5,7 @@ const count=n=>Number.isFinite(n)?Math.max(0,Math.floor(n)):0;
 const elapsed=(a,b)=>Math.max(0,b-a);
 const reasons=new Set(['expired','absent','disabled','blocked','duplicate','spoiler','advice','pace','cleared','delivery-error','manager-role']);
 const outcomes=new Set(['accepted','stale-screen','stopped','superseded','episode-ended','transcription-review','error']);
-const skips=new Set(['busy','audience-arrival','interval','backoff','older-window','unchanged-input','ended-screen','stale-screen','stopped','superseded','episode-ended']);
+const skips=new Set(['busy','audience-arrival','interval','backoff','older-window','unchanged-input','ended-screen','stale-screen','stopped','superseded','episode-ended','no-eligible-viewers']);
 export class ReactionDiagnostics {
   constructor(now=Date.now,onChange=()=>{}){this.now=now;this.onChange=onChange;this.serial=0;this.reset();}
   changed(row){try{this.onChange(row);}catch{/* Diagnostics must not change reaction admission. */}}

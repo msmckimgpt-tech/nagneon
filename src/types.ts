@@ -115,7 +115,6 @@ export type Settings = {
   lurkRatio: number;
   communityCulture: string;
   memesEnabled: boolean;
-  cultureDomains: string[];
   streamerStyle: string;
   adviceMode: 'on-request' | 'always' | 'never';
   webSearch: boolean;

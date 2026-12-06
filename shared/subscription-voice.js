@@ -186,16 +186,26 @@ export class SubscriptionTranscript {
         .join('')
         .trim(),
     );
+    const rawText = completeTurn ? finalTurn.text : group.map((item) => item.text).join('');
+    const cleanedText = rawText.replace(/^\s*[.,!?…。，！？]+\s*(?=\S)/u, '');
+    if (!finalTurn && /^[.,!?…。，！？\s]*$/u.test(cleanedText)) {
+      if (
+        group.length === this.pending.length &&
+        at - last.receivedAt < 1000 &&
+        last.endMs - first.startMs < 4000
+      )
+        return null;
+    }
     if (
       group.length === this.pending.length &&
       !finalTurn &&
-      at - last.receivedAt < (unfinished ? 2000 : 1000) &&
+      at - last.receivedAt < (unfinished ? 1200 : 1000) &&
       last.endMs - first.startMs < 4000
     )
       return null;
     return {
       ids: group.map((item) => item.id),
-      text: completeTurn ? finalTurn.text : group.map((item) => item.text).join(''),
+      text: cleanedText,
       startMs: completeTurn ? finalTurn.startMs : first.startMs,
       endMs: completeTurn ? finalTurn.endMs : last.endMs,
       observedAt: Math.min(...group.map((item) => item.receivedAt)),

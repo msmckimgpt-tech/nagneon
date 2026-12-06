@@ -83,7 +83,7 @@ test('exact static spans use only boundary images without dropping small brief c
   assert.equal(ring.window(116000).frames.length,2);
   assert.deepEqual(ring.window(116000).frames.at(-1).still,{since:100000,samples:33});
   ring.reset(randomUUID(),randomUUID());for(let i=0;i<33;i++)ring.add(img(String(i)),100000+i*500,i===17?.006:0);
-  const frames=ring.window(116000).frames;assert.ok(frames.some(f=>f.at===108000));assert.ok(frames.some(f=>f.at===108500));assert.equal(frames.length,8);
+  const frames=ring.window(116000).frames;assert.ok(frames.some(f=>f.at===108000));assert.ok(frames.some(f=>f.at===108500));assert.equal(frames.length,4);
 });
 
 test('late viewers receive no pre-entry action through shared image attachments or game memory',async t=>{

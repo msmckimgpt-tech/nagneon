@@ -6,7 +6,7 @@ import {ProviderPicker} from './ProviderPicker';
 import {NativeAudioSettings} from './NativeAudioSettings';
 import type {AccountState,State} from './types';
 
-export function ConnectionPanel({state}:{state:State}){
+export function ConnectionPanel({state,showNativeAudio=true}:{state:State;showNativeAudio?:boolean}){
   const [account,setAccount]=useState<AccountState>({status:'idle'}),[error,setError]=useState(''),[pending,setPending]=useState(false),[now,setNow]=useState(Date.now());
   useEffect(()=>{
     const bridge=window.backseat;if(!bridge?.accountStatus)return;
@@ -25,8 +25,8 @@ export function ConnectionPanel({state}:{state:State}){
     <div className="account-summary"><span className={'connection-orb '+(state.provider.configured?'ready':'')}><Radio size={20}/></span><div><b>{state.provider.authMessage||(state.provider.configured?'AI 연결 준비됨':'AI 연결이 필요합니다.')}</b><p>{state.provider.model} · 추론 {state.provider.effort}</p></div>{state.provider.configured&&<Check size={20}/>}</div>
     <p className="account-note">{state.providerChoice?.routing?'역할별로 지정한 연결을 같은 대화와 기록에 사용합니다. 각 연결의 구독·API 사용량이 적용됩니다.':state.provider.kind==='ollama'?'이 PC의 Ollama 모델을 사용합니다. 한국어 품질과 속도는 모델과 PC 성능에 따라 달라요. 로컬 모드에서는 웹 검색을 지원하지 않아요.':state.provider.kind==='openai'?'OpenAI API 사용량으로 별도 청구됩니다.':'ChatGPT 구독의 Codex 사용량을 이용합니다. 계정 연결만으로 이 모델의 접근 권한이나 남은 사용량이 보장되지는 않습니다.'}</p>
     <ProviderPicker state={state} disabled={disabled}/>
-    <NativeAudioSettings state={state} disabled={disabled}/>
-    <p className="muted">연결 시험도 AI 호출과 사용량에 포함됩니다. 전체 실행 기록·사용량·호출 차단은 AI 대시보드에서 확인하세요. 토큰 수는 요금이나 남은 구독량을 뜻하지 않습니다.</p>
+    {showNativeAudio&&<NativeAudioSettings state={state} disabled={disabled}/>}
+    <p className="muted">연결 시험도 AI 호출과 사용량에 포함됩니다. AI 호출 일시 차단은 상단 AI 상태 버튼에서 전환할 수 있습니다. 토큰 수는 요금이나 남은 구독량을 뜻하지 않습니다.</p>
     <div className="connection-actions">
       {(!state.provider.configured||state.providerChoice?.routing)&&canLogin&&<button className="primary" disabled={disabled} onClick={()=>void login('browser')}><ExternalLink size={15}/> ChatGPT 계정 연결</button>}
       <button className="secondary" disabled={disabled} onClick={()=>void perform(()=>api('connection/check'))}><RefreshCw size={14}/> 연결 상태 새로고침</button>

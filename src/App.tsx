@@ -151,6 +151,10 @@ export function App() {
   const overlay = location.pathname === '/overlay';
   const { state, connected } = useStudioState();
   const [error, setError] = useState('');
+  const [dismissedServerError, setDismissedServerError] = useState('');
+  useEffect(() => {
+    if (!state?.lastError || state.lastError !== dismissedServerError) setDismissedServerError('');
+  }, [state?.lastError]);
   const [settingsTab, setSettingsTab] = useState<'broadcast' | 'mood' | 'connection'>('broadcast');
   const composeInput = useRef<HTMLInputElement>(null);
   const [communitySection, setCommunitySection] = useState<'outside' | 'clips'>('outside');
@@ -419,7 +423,13 @@ export function App() {
         )}
         <div className="overlay-bottom">
           {s.mode === 'rehearsal' ? 'REHEARSAL' : 'AUDIENCE'} ·{' '}
-          {present.filter((p) => !p.system).length}명 {!connected && '· 연결 끊김'}
+          {present.filter((p) => !p.system).length}명
+          {state.running &&
+            s.mode === 'live' &&
+            state.nativeAudio?.mode === 'remote' &&
+            !state.nativeAudio.active &&
+            ' · 마이크 끊김'}
+          {!connected && ' · 연결 끊김'}
         </div>
       </div>
     );
@@ -500,7 +510,9 @@ export function App() {
             <Settings2 size={17} /> 방송 설정
           </button>
           <div className="account">
-            <span className="avatar streamer">P</span>
+            <span className="avatar streamer">
+              {Array.from(s.streamer.trim())[0]?.toUpperCase() || 'P'}
+            </span>
             <div>
               <b>{s.streamer}</b>
               <small>PERSONAL STUDIO</small>
@@ -517,9 +529,10 @@ export function App() {
             <b>{pageMeta.title}</b>
           </div>
           <div className="top-status">
-            {(!connected || state.ai?.policy.paused || !state.running) && (
+            {(state.ai || !connected) && (
               <button
                 className="ai-status-link"
+                disabled={!connected}
                 title="클릭하여 AI 호출 일시 차단/재개 전환"
                 onClick={() =>
                   void action('ai/policy', { paused: !state.ai?.policy.paused }, 'PATCH')
@@ -582,10 +595,17 @@ export function App() {
             </div>
           )}
 
-          {(error || state.lastError) && (
+          {(error || (state.lastError && state.lastError !== dismissedServerError)) && (
             <div role="alert" className="alert">
               {error || state.lastError}
-              <button className="icon" aria-label="알림 닫기" onClick={() => setError('')}>
+              <button
+                className="icon"
+                aria-label="알림 닫기"
+                onClick={() => {
+                  setError('');
+                  if (state.lastError) setDismissedServerError(state.lastError);
+                }}
+              >
                 <X size={15} />
               </button>
             </div>
@@ -718,31 +738,37 @@ export function App() {
                     )}
                     <div className="stage-controls">
                       <div>
-                        <button
-                          className={
-                            media.mic && !media.micStatus.includes('신호 중단')
-                              ? 'control active'
-                              : 'control'
-                          }
-                          title="마이크"
-                          disabled={
-                            media.mic || media.micPreparing || !state.running || s.mode !== 'live'
-                          }
-                          onClick={() => void media.startMic()}
-                        >
-                          <Mic size={18} />
-                          <span>
-                            {media.micPreparing
-                              ? '마이크 연결 중'
-                              : media.mic
-                                ? media.micStatus.includes('신호 중단')
-                                  ? '마이크 신호 중단'
-                                  : '마이크 켜짐'
-                                : state.running && s.mode === 'live'
-                                  ? '마이크 재연결'
-                                  : '방송 시작 시 자동 연결'}
-                          </span>
-                        </button>
+                        {(() => {
+                          const micStalled = media.mic && media.micStatus.includes('신호 중단');
+                          return (
+                            <button
+                              className={media.mic && !micStalled ? 'control active' : 'control'}
+                              title="마이크"
+                              disabled={
+                                (media.mic && !micStalled) ||
+                                media.micPreparing ||
+                                !state.running ||
+                                s.mode !== 'live'
+                              }
+                              onClick={() =>
+                                micStalled ? media.reconnectMic() : void media.startMic()
+                              }
+                            >
+                              <Mic size={18} />
+                              <span>
+                                {media.micPreparing
+                                  ? '마이크 연결 중'
+                                  : micStalled
+                                    ? '마이크 신호 중단 · 클릭해 재연결'
+                                    : media.mic
+                                      ? '마이크 켜짐'
+                                      : state.running && s.mode === 'live'
+                                        ? '마이크 재연결'
+                                        : '방송 시작 시 자동 연결'}
+                              </span>
+                            </button>
+                          );
+                        })()}
                         <div className="audio-meter">
                           {Array.from({ length: 11 }, (_, i) => (
                             <i
@@ -923,7 +949,13 @@ export function App() {
                         <Gamepad2 size={27} />
                       </div>
                       <div>
-                        <b>{s.games.find((g) => g.id === s.gameId)?.name || '자동 인식'}</b>
+                        <b>
+                          {s.gameId === 'auto'
+                            ? state.observation?.game && state.observation.game !== '알 수 없음'
+                              ? state.observation.game
+                              : '자동 인식'
+                            : s.games.find((g) => g.id === s.gameId)?.name || '자동 인식'}
+                        </b>
                         <div className="tags" style={{ marginTop: 6 }}>
                           <span>{media.sharing ? '화면 연결됨' : '화면 미연결'}</span>
                           <span>
@@ -1013,13 +1045,15 @@ export function App() {
                     <ChatBriefing state={state} now={now} />
                   </div>
                   <SessionGoalBar messages={state.messages} goal={sessionGoal} now={now} />
-                  <div className="pinned">
-                    <Shield size={17} />
-                    <div>
-                      <b>{manager?.name} 매니저</b>
-                      <p>{s.managerRules.slice(0, 100)}</p>
+                  {s.managerRules.trim() && (
+                    <div className="pinned">
+                      <Shield size={17} />
+                      <div>
+                        <b>{manager?.name || '매니저'} 매니저</b>
+                        <p>{s.managerRules.slice(0, 100)}</p>
+                      </div>
                     </div>
-                  </div>
+                  )}
                   <div className="chat-scroll">
                     {state.sessionId && (
                       <div className="chat-history-controls">

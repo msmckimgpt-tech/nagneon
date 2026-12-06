@@ -138,9 +138,13 @@ namespace NagneonLauncher {
                     }
                 }
 
-                string actualExeDigest = GetFileSha256Lower(exePath);
-                if (!string.Equals(actualExeDigest, configExeSha, StringComparison.OrdinalIgnoreCase)) {
-                    throw new InvalidOperationException("설치된 본체 실행 파일의 SHA-256 해시가 일치하지 않습니다. 파일이 변조되었거나 손상되었습니다.");
+                bool exeVerifiedByCapability = capability != null &&
+                    string.Equals(exePath, Path.Combine(packageFolder, "Nagneon.exe"), StringComparison.OrdinalIgnoreCase);
+                if (!exeVerifiedByCapability) {
+                    string actualExeDigest = GetFileSha256Lower(exePath);
+                    if (!string.Equals(actualExeDigest, configExeSha, StringComparison.OrdinalIgnoreCase)) {
+                        throw new InvalidOperationException("설치된 본체 실행 파일의 SHA-256 해시가 일치하지 않습니다. 파일이 변조되었거나 손상되었습니다.");
+                    }
                 }
 
                 string productVersion = ResolveProductVersion(exePath, capability, configVersion);
@@ -149,10 +153,11 @@ namespace NagneonLauncher {
 
                 string savedProfile = GetOptionalString(config, "profile");
                 if (inAppRecovery) {
-                    savedProfile = Path.Combine(appData, "backseat-studio");
                     string currentStorageFile = Path.Combine(appData, "Nagneon", "storage.json");
                     if (File.Exists(currentStorageFile)) {
                         savedProfile = ReadSavedProfileFromStorage(currentStorageFile);
+                    } else if (string.IsNullOrEmpty(savedProfile) || !Path.IsPathRooted(savedProfile)) {
+                        savedProfile = Path.Combine(appData, "backseat-studio");
                     }
                 } else {
                     string storageFile = Path.Combine(appData, "Nagneon", "storage.json");
@@ -245,7 +250,7 @@ namespace NagneonLauncher {
 
             string pointer = Path.Combine(localAppData, "Nagneon", "installation.json");
             if (!File.Exists(pointer)) {
-                throw new InvalidOperationException("설치 등록 정보(installation.json)를 찾을 수 없습니다. 고정 설치 폴더(G:\\dev\\ai\\Nagneon)의 Nagneon.exe를 실행하거나 설치를 다시 등록해 주세요.");
+                throw new InvalidOperationException("설치 등록 정보(installation.json)를 찾을 수 없습니다. 고정 설치 폴더의 Nagneon.exe를 실행하거나 설치를 다시 등록해 주세요.");
             }
             Dictionary<string, object> obj;
             try {

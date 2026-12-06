@@ -96,7 +96,7 @@ test('a fresh-event lurker cannot deliver a reaction after leaving during model 
 });
 test('quiet requests suppress volunteers; a named question retains its own speaking priority',async t=>{
  const f=fixture(t);await f.s.react({image:'same',speech:'잠깐 조용히 봐주세요'});f.lurk();f.advance(65000);
- await f.s.react({image:'changed'});assert.equal(f.requests.at(-1).ambient.quiet,true);assert.equal(f.requests.at(-1).settings.personas.length,1);
+ assert.equal((await f.s.react({image:'changed'})).skipped,'no-eligible-viewers');
  f.advance(5000);await f.s.react({image:'changed',speech:'모모는 퍼즐이랑 탐험 중에 뭐가 더 좋아요?'});
  assert.notEqual(f.requests.at(-1).ambient?.id,'quiet-company');assert.ok(f.requests.at(-1).settings.personas.some(p=>p.id==='momo'));
  assert.equal(f.s.audience.presence.pop,'lurking');assert.equal(f.s.ambient.snapshot().quiet,true);

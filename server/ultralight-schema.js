@@ -146,7 +146,7 @@ const positiveMomentProp = {
       type: 'array',
       maxItems: 2,
       description:
-        '후원은 관객에게도 큰 마음을 먹어야 하는 드문 결정(대부분 []). 성향·소지금·분위기·서사가 무르익었을 때만 자율 판단해 제안',
+        '웃기거나 감동적·멋진 순간에 각자 성향·소지금·분위기에 맞춰 자율 판단해 amount 제안(평범한 흐름엔 [])',
       items: {
         type: 'object',
         additionalProperties: false,

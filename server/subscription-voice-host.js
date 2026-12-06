@@ -134,9 +134,13 @@ export class SubscriptionVoiceHost {
       let mcp = {};
       try {
         const cfg = await this.rpc('config/read', { cwd: this.dir, includeLayers: false });
-        const names = Object.keys(cfg?.config?.mcp_servers || {}).slice(0, 128);
-        mcp = Object.fromEntries(names.map((name) => [name, { enabled: false }]));
-      } catch {
+        const rawMcp = cfg?.config?.mcp_servers;
+        if (rawMcp && typeof rawMcp === 'object' && !Array.isArray(rawMcp)) {
+          const names = Object.keys(rawMcp).slice(0, 128);
+          mcp = Object.fromEntries(names.map((name) => [name, { enabled: false }]));
+        }
+      } catch (error) {
+        if (this.closed || signal?.aborted || error?.code === 'VOICE_CANCELLED') throw error;
         mcp = {};
       }
       const thread = await this.rpc('thread/start', {

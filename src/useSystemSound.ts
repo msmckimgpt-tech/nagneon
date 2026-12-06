@@ -96,8 +96,12 @@ export function useSystemSound(
         onCaptureFailure: (cause) =>
           retrySubscription(candidate, cause || Error('소리 연결이 끊겼습니다.')),
         onStorageFailure: () => {
-          if (!disposed && listener === candidate)
-            fail(Error('원음 보관 공간을 확인한 뒤 게임·시스템 소리를 다시 연결해주세요.'));
+          if (!disposed && listener === candidate) {
+            const msg =
+              '게임·시스템 소리 원음 백업 저장에 일시 오류가 있었지만 실시간 청취는 계속 유지합니다.';
+            setProblem(msg);
+            error.current(msg);
+          }
         },
       });
       listener = candidate;

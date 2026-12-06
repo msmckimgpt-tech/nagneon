@@ -6,6 +6,8 @@ import { Readable } from 'node:stream';
 import { defaultSpeechRetention } from '../shared/speech-retention.js';
 
 export const SPEECH_RAW_RETENTION_MS = defaultSpeechRetention().retentionHours * 60 * 60 * 1000;
+const MIC_ACTIVE_SAFETY_MS = 15 * 60 * 1000;
+const SYSTEM_RETENTION_MS = 2 * 60 * 1000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const filename = /^(\d{8})-(\d{12})-(\d{8})\.pcm$/;
 const number = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -60,11 +62,89 @@ export class SpeechRecoveryStore {
     this.operation = next.catch(() => {});
     return next;
   }
-  retained(entry, sessionId) {
-    return (
-      this.isActive(sessionId) ||
-      this.now() - entry.createdAt < this.policy().retentionHours * 3600000
-    );
+  retentionWindowMs(sessionId, source = 'microphone') {
+    const baseMs = this.policy().retentionHours * 3600000;
+    if (source === 'system-output') return Math.min(baseMs, SYSTEM_RETENTION_MS);
+    return baseMs;
+  }
+  retained(entry, sessionId, source = 'microphone') {
+    const resolvedSource =
+      source || (entry.inputEpoch && this.sources.get(`${sessionId}/${entry.inputEpoch}`)) || 'microphone';
+    return this.now() - entry.createdAt < this.retentionWindowMs(sessionId, resolvedSource);
+  }
+  safetyWindowMs(sessionId, source = 'microphone') {
+    const retentionMs = this.retentionWindowMs(sessionId, source);
+    if (!this.isActive(sessionId)) return retentionMs;
+    if (source === 'system-output') return Math.min(retentionMs, 30 * 1000);
+    return Math.min(retentionMs, MIC_ACTIVE_SAFETY_MS);
+  }
+  async evictEligible({ needBytes = 0 } = {}) {
+    if (this.usedBytes === null) await this.measure();
+    const removed = [];
+    const sessions = await readdir(this.root, { withFileTypes: true }).catch((error) => {
+      if (error.code === 'ENOENT') return [];
+      throw error;
+    });
+    const activeHeads = [];
+    for (const session of sessions) {
+      if (!session.isDirectory() || !uuid.test(session.name)) continue;
+      const epochs = await readdir(join(this.root, session.name), { withFileTypes: true }).catch(
+        () => [],
+      );
+      for (const epoch of epochs) {
+        if (!epoch.isDirectory() || !uuid.test(epoch.name)) continue;
+        const bucket = key(session.name, epoch.name);
+        if (this.pins.has(bucket)) continue;
+        const source = await this.sourceFor(session.name, epoch.name).catch(() => 'microphone');
+        const entries = await this.entries(session.name, epoch.name);
+        // Always evict time-expired leading entries (including active sessions)
+        while (entries.length && !this.retained(entries[0], session.name, source)) {
+          const dead = entries[0];
+          await unlink(dead.path).catch((error) => {
+            if (error.code !== 'ENOENT') throw error;
+          });
+          entries.shift();
+          this.usedBytes = Math.max(0, this.usedBytes - dead.bytes);
+          removed.push(dead.path);
+        }
+        if (entries.length) {
+          activeHeads.push({
+            sessionId: session.name,
+            bucket,
+            source,
+            entries,
+            safetyMs: this.safetyWindowMs(session.name, source),
+          });
+        }
+      }
+    }
+    if (needBytes > 0) {
+      const targetMax = Math.max(0, this.policy().maxBytes - needBytes);
+      while (this.usedBytes > targetMax) {
+        let pick = null;
+        for (const item of activeHeads) {
+          if (!item.entries.length) continue;
+          const head = item.entries[0];
+          if (this.now() - head.createdAt < item.safetyMs) continue;
+          if (
+            !pick ||
+            (item.source === 'system-output' && pick.source !== 'system-output') ||
+            (item.source === pick.source && head.createdAt < pick.entries[0].createdAt)
+          ) {
+            pick = item;
+          }
+        }
+        if (!pick) break;
+        const dead = pick.entries[0];
+        await unlink(dead.path).catch((error) => {
+          if (error.code !== 'ENOENT') throw error;
+        });
+        pick.entries.shift();
+        this.usedBytes = Math.max(0, this.usedBytes - dead.bytes);
+        removed.push(dead.path);
+      }
+    }
+    return removed;
   }
   async safeFolder(sessionId, inputEpoch) {
     const folder = this.folder(sessionId, inputEpoch);
@@ -212,6 +292,9 @@ export class SpeechRecoveryStore {
         throw new Error('원음 프레임에 빈 구간이나 중복이 있습니다.');
       if (this.usedBytes === null) await this.measure();
       if (this.usedBytes + data.length > this.policy().maxBytes) {
+        await this.evictEligible({ needBytes: data.length });
+      }
+      if (this.usedBytes + data.length > this.policy().maxBytes) {
         const error = new Error(
           '원음 보관 용량이 가득 찼습니다. 방송을 중지한 뒤 지난 원음을 삭제하거나 보관 용량을 늘려주세요.',
         );
@@ -230,7 +313,7 @@ export class SpeechRecoveryStore {
       this.sources.set(bucket, source);
       const temporary = join(folder, `${file}.${randomUUID()}.tmp`);
       try {
-        await writeFile(temporary, data, { flag: 'wx', flush: true });
+        await writeFile(temporary, data, { flag: 'wx' });
         await rename(temporary, path);
       } catch (error) {
         await unlink(temporary).catch(() => {});
@@ -253,10 +336,20 @@ export class SpeechRecoveryStore {
         this.lastSweep = this.now();
         void this.sweep().catch(() => {});
       }
+      let protectedBytes = 0;
+      for (const [b, list] of this.records) {
+        const [sid] = b.split('/');
+        const pinned = this.pins.has(b);
+        const src = this.sources.get(b) || 'microphone';
+        const safeMs = this.safetyWindowMs(sid, src);
+        for (const item of list) {
+          if (pinned || this.now() - item.createdAt < safeMs) protectedBytes += item.bytes;
+        }
+      }
       return {
         duplicate: false,
         durableThrough: state.durableThrough,
-        storageNearlyFull: this.policy().maxBytes - this.usedBytes < 128000,
+        storageNearlyFull: this.policy().maxBytes - protectedBytes < 128000,
       };
     });
     this.writes.set(bucket, operation);
@@ -278,18 +371,20 @@ export class SpeechRecoveryStore {
       for (const epoch of epochs) {
         if (!epoch.isDirectory() || !uuid.test(epoch.name)) continue;
         const entries = await this.entries(session.name, epoch.name);
-        if (entries.length)
+        if (entries.length) {
+          const source = await this.sourceFor(session.name, epoch.name);
           result.push({
             sessionId: session.name,
             inputEpoch: epoch.name,
-            source: await this.sourceFor(session.name, epoch.name),
+            source,
             firstAt: entries[0].createdAt,
             lastAt: entries.at(-1).createdAt,
             chunkCount: entries.length,
             bytes: entries.reduce((n, entry) => n + entry.bytes, 0),
             active: this.isActive(session.name),
-            expiresAt: entries[0].createdAt + this.policy().retentionHours * 3600000,
+            expiresAt: entries[0].createdAt + this.retentionWindowMs(session.name, source),
           });
+        }
       }
     }
     return result.sort((a, b) => b.lastAt - a.lastAt);
@@ -352,8 +447,9 @@ export class SpeechRecoveryStore {
   async download(sessionId, inputEpoch) {
     const release = await this.pin(sessionId, inputEpoch);
     try {
+      const source = await this.sourceFor(sessionId, inputEpoch).catch(() => 'microphone');
       const entries = (await this.entries(sessionId, inputEpoch)).filter((entry) =>
-        this.retained(entry, sessionId),
+        this.retained(entry, sessionId, source),
       );
       if (!entries.length) {
         release();
@@ -389,8 +485,9 @@ export class SpeechRecoveryStore {
       endFrame - startFrame > 16000 * 30
     )
       throw new Error('원음 조회 구간이 올바르지 않습니다.');
+    const source = await this.sourceFor(sessionId, inputEpoch).catch(() => 'microphone');
     const entries = (await this.entries(sessionId, inputEpoch)).filter((entry) =>
-      this.retained(entry, sessionId),
+      this.retained(entry, sessionId, source),
     );
     const parts = [];
     let cursor = startFrame;
@@ -424,8 +521,10 @@ export class SpeechRecoveryStore {
       for (const epoch of await readdir(join(this.root, session.name), { withFileTypes: true })) {
         if (!epoch.isDirectory() || !uuid.test(epoch.name)) continue;
         const bucket = key(session.name, epoch.name);
-        if (this.isActive(session.name) || this.pins.has(bucket)) continue;
+        if (this.pins.has(bucket)) continue;
         const folder = await this.safeFolder(session.name, epoch.name);
+        const source = await this.sourceFor(session.name, epoch.name).catch(() => 'microphone');
+        const retentionMs = this.retentionWindowMs(session.name, source);
         for (const file of await readdir(folder)) {
           if (!/^\d{8}-\d{12}-\d{8}\.pcm\.[0-9a-f-]{36}\.tmp$/i.test(file)) continue;
           const path = join(folder, file),
@@ -433,28 +532,37 @@ export class SpeechRecoveryStore {
               if (error.code === 'ENOENT') return null;
               throw error;
             });
-          if (
-            details?.isFile() &&
-            this.now() - details.mtimeMs >= this.policy().retentionHours * 3600000
-          ) {
+          if (details?.isFile() && this.now() - details.mtimeMs >= retentionMs) {
             await unlink(path);
             removed.push(path);
           }
         }
         const existing = await this.entries(session.name, epoch.name);
-        try {
-          for (const entry of existing)
-            if (!this.retained(entry, session.name)) {
-              await unlink(entry.path);
-              removed.push(entry.path);
-            }
-        } finally {
-          this.records.delete(bucket);
-          this.usedBytes = null;
+        if (this.isActive(session.name)) {
+          while (existing.length && !this.retained(existing[0], session.name, source)) {
+            const entry = existing[0];
+            await unlink(entry.path).catch((error) => {
+              if (error.code !== 'ENOENT') throw error;
+            });
+            existing.shift();
+            if (this.usedBytes !== null) this.usedBytes = Math.max(0, this.usedBytes - entry.bytes);
+            removed.push(entry.path);
+          }
+        } else {
+          try {
+            for (const entry of existing)
+              if (!this.retained(entry, session.name, source)) {
+                await unlink(entry.path);
+                removed.push(entry.path);
+              }
+          } finally {
+            this.records.delete(bucket);
+            this.usedBytes = null;
+          }
         }
       }
     }
-    if (removed.length) this.usedBytes = null;
+    if (removed.length && !this.usedBytes) this.usedBytes = null;
     return removed;
   }
 }

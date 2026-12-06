@@ -1,4 +1,4 @@
-import {VIDEO_WINDOW_MS,VIDEO_MAX_FRAMES,VIDEO_FRAME_CHARS,VIDEO_FRESH_MS} from '../shared/temporal-policy.js';
+import {VIDEO_SAMPLE_MS,VIDEO_WINDOW_MS,VIDEO_MAX_FRAMES,VIDEO_FRAME_CHARS,VIDEO_FRESH_MS} from '../shared/temporal-policy.js';
 
 export type VideoFrame={image:string;at:number;still?:{since:number;samples:number}};
 type Sample=VideoFrame&{change:number};
@@ -29,13 +29,13 @@ export class TemporalFrames {
     });
     const frames=pending.filter((f,i)=>i===0||i===pending.length-1||f.image!==pending[i-1].image||f.image!==pending[i+1].image);
     const selected=new Set([0,frames.length-1]);
-    // Reserve two transition pairs, then fill the largest time gaps. Endpoints
-    // alone miss a short jump/failure that returns to the original pose.
+    // Reserve two transition pairs, then fill time gaps up to a motion-adaptive budget (2..8).
     const changes=frames.map((f,i)=>({i,change:f.change})).filter(f=>f.i>0&&f.change>.002).sort((a,b)=>b.change-a.change||a.i-b.i);
-    // Count transition pairs independently of the two reserved endpoints.
-    // Two pairs plus endpoints use at most six distinct slots in the budget.
     for(const {i} of changes.slice(0,2)){selected.add(i-1);selected.add(i);}
-    while(selected.size<Math.min(VIDEO_MAX_FRAMES,frames.length)){
+    const maxChange=changes[0]?.change??0;
+    const targetFrames=Math.min(VIDEO_MAX_FRAMES,frames.length,changes.length===0?2:(changes.length===1&&maxChange<0.05?4:(changes.length<=2&&maxChange<0.12?6:VIDEO_MAX_FRAMES)));
+    const budget=Math.max(selected.size,targetFrames);
+    while(selected.size<budget){
       let best=-1,distance=-1;
       for(let i=0;i<frames.length;i++){if(selected.has(i))continue;const gap=Math.min(...[...selected].map(j=>Math.abs(frames[j].at-frames[i].at)));if(gap>distance){distance=gap;best=i;}}
       if(best<0)break;selected.add(best);
@@ -46,8 +46,9 @@ export class TemporalFrames {
   // Freeze evidence before recognition, regardless of the live viewing cursor.
   speechWindow(startedAt:number,endedAt:number):VideoWindow|undefined{
     if(!this.sessionId||!this.sourceId)return;
-    const frames=this.samples.filter(f=>f.at>=startedAt-500&&f.at<=endedAt);
-    if(!frames.length||endedAt-frames.at(-1)!.at>1000)return;
+    const preMargin=Math.max(500,VIDEO_SAMPLE_MS),tailFresh=Math.max(1000,VIDEO_SAMPLE_MS*2);
+    const frames=this.samples.filter(f=>f.at>=startedAt-preMargin&&f.at<=endedAt);
+    if(!frames.length||endedAt-frames.at(-1)!.at>tailFresh)return;
     const indices=[...new Set([0,Math.floor((frames.length-1)/2),frames.length-1])];
     return {sessionId:this.sessionId,sourceId:this.sourceId,frames:indices.map(i=>({image:frames[i].image,at:frames[i].at}))};
   }

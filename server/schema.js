@@ -11,7 +11,6 @@ export const Settings = z.object({
   overlayMode:z.enum(['private','public']).default('private'),
   communityActivityEnabled:z.boolean().default(true),
   memesEnabled:z.boolean().default(true),
-  cultureDomains:z.array(z.string().max(300)).max(5).default([]),
   speechDevice:z.enum(['gpu','cpu']).default('gpu'),
   speechLatencyMode:z.enum(['balanced','fast']).default('fast'),
   contextualTranscription:z.boolean().default(true),

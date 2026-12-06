@@ -269,15 +269,13 @@ test('system or solo manager stays quiet on casual chat while luna joins room re
     ]),
   }));
 
-  // 1) When other viewers are away (solo manager), casual chat is blocked as manager-role
+  // 1) When other viewers are away (solo manager, not addressed), LLM call is skipped via no-eligible-viewers
   for (const p of f.s.settings.personas) {
     if (p.id !== 'luna') f.s.audience.setPresence(p.id, 'away', f.s.now());
   }
-  await f.s.react({ speech: '다음 방이네' });
-  f.advance(2000);
-  f.s.pump();
+  const solo = await f.s.react({ speech: '다음 방이네' });
+  assert.equal(solo.skipped, 'no-eligible-viewers');
   assert.ok(!f.s.messages.some((m) => m.personaId === 'luna' && m.kind === 'chat'));
-  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 1);
 
   // 2) With other viewers present, non-system luna joins casual chat, while ungrounded notice stays blocked
   f.s.audience.setPresence('pop', 'active', f.s.now());
@@ -287,7 +285,7 @@ test('system or solo manager stays quiet on casual chat while luna joins room re
   f.advance(2000);
   f.s.pump();
   assert.ok(!f.s.messages.some((m) => m.personaId === 'luna' && m.kind === 'notice'));
-  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 2);
+  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 1);
 
   tryNotice = false;
   f.advance(6000);
@@ -302,7 +300,7 @@ test('system or solo manager stays quiet on casual chat while luna joins room re
   await f.s.react({ speech: '이번엔 성공할 듯' });
   f.advance(2000);
   f.s.pump();
-  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 3);
+  assert.equal(f.s.reactions.snapshot(f.s.queue).summary.rejected['manager-role'], 2);
 
   // 4) Directly addressed witnessed question is always answered (both intent='reply' and intent='moderation' notice)
   f.s.settings.personas.find((p) => p.id === 'luna').system = false;

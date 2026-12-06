@@ -23,9 +23,10 @@ function fixture({ id = 'visitor', save = () => {}, lurkRatio = 0 } = {}) {
   advance();
   return { a, cfg, viewer, id, advance, at: () => now, state: () => a.presenceRuntime.members[id], member: () => a.data.members[id] };
 }
-function forceDeparture(f, seconds = 121) {
-  f.state().target = 0; f.state().seconds = seconds;
-  f.advance(); assert.equal(f.a.presence[f.id], 'away');
+function forceDeparture(f, _seconds = 121) {
+  f.a.setPresence(f.id, 'away', f.at());
+  f.advance();
+  assert.equal(f.a.presence[f.id], 'away');
 }
 function forceReturn(f) {
   f.state().done = false; f.state().returnTarget = 0;
@@ -62,20 +63,19 @@ test('affinity and peer presence can moderate voluntary leaving but cannot erase
   assert.deepEqual(departureRates(traits, { seconds: 30 }), {});
 });
 
-test('natural departure retains personality, relationships, notes and memories', () => {
+test('always-present keeps met viewers active/lurking across normal ticks without spontaneous departure', () => {
   const f = fixture(), before = structuredClone(f.member()), persona = structuredClone(f.viewer);
-  forceDeparture(f);
+  for (let i = 0; i < 600; i++) f.advance(5);
+  assert.ok(['active', 'lurking'].includes(f.a.presence[f.id]));
   for (const key of ['sessions', 'affinity', 'recognized', 'peers', 'memories', 'note', 'aliases', 'origin']) assert.deepEqual(f.member()[key], before[key], key);
   assert.deepEqual(f.viewer, persona);
-  assert.equal(f.member().presenceMemory.departures, 1);
-  assert.equal(f.member().presenceMemory.lastDeparture.at, f.at());
-  assert.ok(f.member().presenceMemory.cooldownSeconds >= 120);
+  assert.equal(f.member().presenceMemory.departures, 0);
 });
 
-test('cooldown prevents immediate return and same-broadcast return is a new interval, not a new session', () => {
+test('cooldown prevents immediate manual return and same-broadcast return is a new interval, not a new session', () => {
   const f = fixture(), sessions = f.member().sessions, oldVisit = f.member().joinedAt;
   forceDeparture(f);
-  f.state().done = false; f.state().returnTarget = 0;
+  f.state().returnTarget = 0;
   f.member().presenceMemory.cooldownSeconds = 30;
   for (let i = 0; i < 29; i++) f.advance();
   assert.equal(f.a.presence[f.id], 'away');
@@ -88,11 +88,11 @@ test('cooldown prevents immediate return and same-broadcast return is a new inte
   assert.equal(f.member().presenceMemory.visits, 2);
 });
 
-test('finishing a broadcast visit is not overridden by a return lottery', () => {
+test('always-present clears legacy done locks on away viewers so unbanned/paused viewers can still return', () => {
   const f = fixture(); forceDeparture(f);
   f.state().done = true; f.state().returnTarget = 0; f.member().presenceMemory.cooldownSeconds = 0;
-  for (let i = 0; i < 60; i++) f.advance();
-  assert.equal(f.a.presence[f.id], 'away');
+  f.advance();
+  assert.ok(['active', 'lurking'].includes(f.a.presence[f.id]));
 });
 
 test('suspend, duplicate ticks and clock rollback do not add viewing, cooldown or churn', () => {
@@ -104,17 +104,19 @@ test('suspend, duplicate ticks and clock rollback do not add viewing, cooldown o
   assert.deepEqual(f.member(), before); assert.deepEqual(f.state(), runtime);
 });
 
-test('one-second and five-second ticks approximate the same visit duration, not fivefold churn', () => {
-  const left = fixture(), right = fixture(); let l, r;
-  for (let i = 0; i < 18000 && !l; i++) { left.advance(); if (left.a.presence[left.id] === 'away') l = left.at(); }
-  for (let i = 0; i < 3600 && !r; i++) { right.advance(5); if (right.a.presence[right.id] === 'away') r = right.at(); }
-  assert.ok(l && r); assert.ok(Math.abs(l - r) <= 15000, `${l} vs ${r}`);
+test('one-second and five-second ticks track identical watch duration without departure', () => {
+  const left = fixture(), right = fixture();
+  for (let i = 0; i < 600; i++) left.advance(1);
+  for (let i = 0; i < 120; i++) right.advance(5);
+  assert.ok(['active', 'lurking'].includes(left.a.presence[left.id]));
+  assert.ok(['active', 'lurking'].includes(right.a.presence[right.id]));
+  assert.equal(left.member().seconds, right.member().seconds);
 });
 
-test('presence save failure does not publish a departure or mutate stored relationship data', () => {
+test('presence attention transition save failure does not publish or mutate stored relationship data', () => {
   let fail = false;
-  const f = fixture({ save: () => { if (fail) throw Error('synthetic disk full'); } });
-  f.state().target = 0; f.state().seconds = 121;
+  const f = fixture({ save: () => { if (fail) throw Error('synthetic disk full'); }, lurkRatio: .9 });
+  f.state().phaseSeconds = 60; f.state().attentionTarget = 0;
   const before = structuredClone(f.a.data), presence = structuredClone(f.a.presence), runtime = structuredClone(f.a.presenceRuntime), revision = f.a.presenceRevision;
   fail = true; assert.throws(() => f.advance(), /synthetic disk full/);
   assert.deepEqual(f.a.data, before); assert.deepEqual(f.a.presence, presence);
@@ -147,14 +149,15 @@ test('versioned memory accepts legacy members but rejects corrupt or future stat
   }
 });
 
-test('restart preserves history and remaining cooldown; stopping never fabricates a grievance', () => {
-  const f = fixture(); forceDeparture(f); const before = structuredClone(f.member().presenceMemory);
-  f.a.stop(); assert.deepEqual(f.member().presenceMemory, before);
+test('restart clears old departure cooldown under always-present and joins met viewers; stop stays neutral', () => {
+  const f = fixture(); forceDeparture(f);
+  f.member().presenceMemory.cooldownSeconds = 600;
+  f.a.stop();
   assert.deepEqual(f.a.tick(f.cfg, f.at() + 10000), []);
   const fresh = new Audience(structuredClone(f.a.data), () => {}, () => 0); fresh.autonomous = true;
   fresh.start(f.cfg, f.at() + 86400000);
-  assert.equal(fresh.presence[f.id], 'away');
-  assert.deepEqual(fresh.data.members[f.id].presenceMemory, before);
+  assert.ok(['active', 'lurking'].includes(fresh.presence[f.id]));
+  assert.equal(fresh.data.members[f.id].presenceMemory.cooldownSeconds, 0);
 });
 
 test('calling an absent viewer or criticizing a style does not summon or punish them', () => {
@@ -202,7 +205,7 @@ test('stale delivered chat pressure decays and cannot permanently agitate viewer
   assert.ok(f.state().stimulation < stimulated / 3);
 });
 
-test('four-hour scene excitement alone does not force more departures and visits preserve records', () => {
+test('four-hour scene excitement keeps met viewers present without personal-schedule exits and preserves records', () => {
   const quiet = fixture({ id: 'long-watch' }), excited = fixture({ id: 'long-watch' });
   for (let i = 0; i < 4 * 60 * 12; i++) {
     for (const [f, excitement] of [[quiet, 0], [excited, 1]]) {
@@ -210,11 +213,10 @@ test('four-hour scene excitement alone does not force more departures and visits
       f.advance(5);
     }
   }
-  assert.deepEqual(excited.member().presenceMemory, quiet.member().presenceMemory);
+  assert.ok(['active', 'lurking'].includes(excited.a.presence[excited.id]));
+  assert.equal(excited.member().presenceMemory.departures, 0);
   assert.deepEqual(excited.member().memories, ['합성 기억']);
   assert.equal(excited.member().note, '합성 메모');
-  if (excited.member().presenceMemory.lastDeparture.reason === 'personal-schedule')
-    assert.equal(excited.member().presenceMemory.lastDeparture.mayReturn, false);
 });
 
 test('a returned viewer cannot emit queued social actions of an earlier visit', () => {
@@ -252,19 +254,19 @@ test('newly admitted viewers receive only actual post-entry watch time and no se
   assert.equal(f.a.data.members[id].sessions, 1); assert.equal(f.a.data.members[id].presenceMemory.visits, 1);
 });
 
-test('World-backed runtime persists departures, publishes SSE state, preserves points and hides motives', async t => {
+test('World-backed runtime keeps met viewers present, publishes attention transitions, preserves points and hides motives', async t => {
   await mkdir('artifacts', { recursive: true }); const dataDir = await mkdtemp(join(resolve('artifacts'), 'presence-world-'));
   const provider = { status: () => ({ configured: true }), react: async () => ({ observation: { game: 'Test', scene: '합성', confidence: .9, excitement: .3, messages: [] } }) };
   let service = await startServer({ port: 0, dataDir, provider, localSpeech: false });
   t.after(() => service.close()); const s = service.studio; clearInterval(s.timer); seedMetAudience(s);
   let now = 100000; s.now = () => now; s.audience.random = () => 0;
-  s.configure({ ...s.settings, mode: 'live', category: 'just-chatting', lurkRatio: 0 }); s.start(); s.autonomy.nextCheck = Infinity;
+  s.configure({ ...s.settings, mode: 'live', category: 'just-chatting', lurkRatio: .5 }); s.start(); s.autonomy.nextCheck = Infinity;
   now += 1000; s.tickAudience();
   const id = s.settings.personas.find(p => !p.system && p.id !== s.settings.managerId).id;
   const balance = s.economy.data.balance, roster = structuredClone(s.settings.personas), sessions = s.audience.data.members[id].sessions;
-  const state = s.audience.presenceRuntime.members[id]; state.seconds = 121; state.target = 0;
+  const state = s.audience.presenceRuntime.members[id]; state.phaseSeconds = 60; state.attentionTarget = 0;
   let updates = 0; s.on('state', () => updates++); now += 1000; s.tickAudience();
-  assert.equal(s.audience.presence[id], 'away'); assert.ok(updates > 0); assert.equal(s.messages.length, 0);
+  assert.ok(['active', 'lurking'].includes(s.audience.presence[id])); assert.ok(updates > 0); assert.equal(s.messages.length, 0);
   assert.equal(s.economy.data.balance, balance); assert.deepEqual(s.settings.personas, roster);
   assert.equal(s.audience.data.members[id].sessions, sessions);
   assert.ok(!JSON.stringify(s.world.publicAudience()).includes('lastDeparture'));

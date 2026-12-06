@@ -230,7 +230,7 @@ function OutsideCommunity({
       {data.quarantined ? (
         <p role="status">기록 복구 확인이 필요해 커뮤니티 열람과 활동을 보류하고 있어요.</p>
       ) : data.blockedReason ? (
-        <p role="status">{data.blockedReason} 방송 설정의 AI 실행·사용량에서 확인할 수 있어요.</p>
+        <p role="status">{data.blockedReason} 상단 AI 상태 버튼 또는 방송 설정의 연결 탭에서 확인할 수 있어요.</p>
       ) : data.status === 'connection-required' ? (
         <p role="status">AI 계정을 연결하면 주민들의 활동이 시작됩니다.</p>
       ) : data.status === 'waiting-for-live-mode' ? (

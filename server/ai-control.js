@@ -215,9 +215,17 @@ export function runAiAttempt(args, backend, signal, call, connection = '') {
 }
 
 export class AiControl {
-  constructor({ data = emptyAiControl(), save = () => {}, now = Date.now } = {}) {
+  constructor({
+    data = emptyAiControl(),
+    save = () => {},
+    scheduleSave = null,
+    flush = null,
+    now = Date.now,
+  } = {}) {
     this.data = AiControlData.parse(data);
     this.save = save;
+    this.scheduleSave = scheduleSave;
+    this.flushSave = flush || (() => null);
     this.now = now;
     this.operations = new Map();
     this.generation = new Map();
@@ -239,18 +247,35 @@ export class AiControl {
   time() {
     return Math.max(this.now(), this.data.clock);
   }
-  mutate(edit) {
+  mutate(edit, { immediate = false } = {}) {
     const next = structuredClone(this.data);
     edit(next);
     next.clock = this.time();
     const valid = AiControlData.parse(next);
     this.data = valid;
-    try {
-      this.save(valid);
-    } catch {
+    const clearStorageError = () => {
+      if (this.storageError) {
+        this.storageError = '';
+        this.onChange();
+      }
+    };
+    const markStorageError = () => {
       this.storageError =
         'AI 사용 통계를 저장하지 못해 파일 기록을 보류했습니다. 실시간 방송과 채팅은 계속 유지됩니다.';
       this.onChange();
+    };
+    try {
+      if (!immediate && this.scheduleSave) {
+        this.scheduleSave(valid, {
+          onCommit: clearStorageError,
+          onError: markStorageError,
+        });
+      } else {
+        this.save(valid);
+        clearStorageError();
+      }
+    } catch {
+      markStorageError();
     }
   }
   reason(id) {
@@ -281,10 +306,13 @@ export class AiControl {
   update(value) {
     const patch = AiPolicyPatch.parse(value),
       before = this.data.policy;
-    this.mutate((d) => {
-      d.policy = { ...d.policy, ...patch, features: { ...d.policy.features, ...patch.features } };
-      if (patch.rates) backfillPrices(d);
-    });
+    this.mutate(
+      (d) => {
+        d.policy = { ...d.policy, ...patch, features: { ...d.policy.features, ...patch.features } };
+        if (patch.rates) backfillPrices(d);
+      },
+      { immediate: true },
+    );
     const affected = features.filter((f) => this.reason(f.id)).map((f) => f.id);
     for (const id of affected) this.generation.set(id, (this.generation.get(id) || 0) + 1);
     for (const op of this.operations.values())
@@ -493,9 +521,20 @@ export class AiControl {
       },
     });
   }
+  flush() {
+    try {
+      return this.flushSave();
+    } catch {
+      this.storageError =
+        'AI 사용 통계를 저장하지 못해 파일 기록을 보류했습니다. 실시간 방송과 채팅은 계속 유지됩니다.';
+      this.onChange();
+      return null;
+    }
+  }
   close() {
     this.closed = true;
     for (const op of this.operations.values()) op.controller.abort(cancelled());
+    this.flush();
   }
   aggregate(period) {
     const ctx = this.context(),

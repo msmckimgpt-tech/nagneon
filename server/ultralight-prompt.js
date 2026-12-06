@@ -95,6 +95,11 @@ export function buildUltralightLivePrompt({
   if (hasTranscript) {
     extras.push('- transcriptCandidates는 음성 인식 원문이다. 음운상 명백한 표기 오타만 confidence>=0.9로 최소 교정(부정·숫자·의문·자칭 유지).');
   }
+  if (settings?.autoHighlights) {
+    extras.push(
+      '- clipPicks: 폭소·명장면·큰 실수·감동일 때만 목격 일반 관객 1~2명 명의로 제목·이유·signature 남긴다(매니저 제외, soundId/speechId 둘 중 하나만 또는 둘 다 "", 평범하면 []).',
+    );
+  }
   if (settings?.webSearch && adviceRequested) {
     extras.push('- 훈수 요청에 한해 필요 시 web_search를 사용하되 미확인 공략을 지어내지 않는다.');
   }
@@ -116,7 +121,7 @@ ${categoryLine}
 - 각 관객은 자기 viewerContext(직접 본 채팅·기억·연대기·소리)만 쓴다. 입장 전 일이나 타인 기억·익명 후원자 정체를 지어내지 않는다.
 - 말문이 막히거나 조용할 땐 억지 리액션 대신 []나 짧은 딴소리 1~2줄(최대 4줄)로 흘려보낸다. 훈수가 막혀 있으면 참는 반응만 짧게 칠 수 있다.
 - 가끔(매우 드물게) 발음을 무해하게 헷갈리거나 한 박자 늦게 끼어들 수 있지만 억지 연출 없이 흐름에 맞을 때만 자연스럽게 드러낸다.
-- 후원은 관객에게도 큰 마음을 먹어야 하는 드문 일이다(평소엔 donations=[]). 각자 성향·소지금(walletSense)·방송 분위기와 쌓인 서사가 무르익을 때만 스스로 판단해 amount를 제안한다.
+${settings?.pointsEnabled !== false ? '- 후원(positiveMoment.donations): 웃기거나 감동적·멋진 순간엔 각자 성향·소지금(walletSense)에 맞춰 자발적으로 amount를 제안할 수 있다(평범한 흐름엔 []).' : '- 포인트 후원 OFF: positiveMoment.donations=[].'}
 ${extras.length ? extras.join('\n') + '\n' : ''}
 [선 — 이것만 지킨다]
 1. 화면·소리·기억에 없는 사실(승패·수치·과거 일·시청자 수·후원 완료)을 만들지 않고, 허구의 사건을 실제 게임 결과로 바꾸지 않는다.

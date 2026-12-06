@@ -213,7 +213,13 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     connectedDevice.current = '';
     setMic(false);
     setLevel(0);
+    setTranscript('');
+    setDelivery('');
     setMicStatus('마이크 꺼짐');
+  }
+  function reconnectMic() {
+    stopMic(true);
+    void startMic();
   }
   function stopAll() {
     stopScreen();
@@ -221,7 +227,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     priorListeningDrain.current = Promise.resolve();
     if (pendingSpeech.current.items.some((item) => item.source === 'microphone'))
       errorRef.current(
-        '방송 종료 전에 전달되지 않은 음성 발언이 있습니다. 연결 설정의 원음 보관에서 확인해주세요.',
+        '방송 종료 전에 전달되지 않은 음성 발언이 있어 이 PC에 임시 보관했습니다.',
       );
     pendingSpeech.current.clear();
   }
@@ -661,6 +667,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     let disposed = false,
       inFlight = false,
       nextAttemptAt = 0,
+      idleStreak = 0,
       speechVersion = 0,
       answeredVersion = 0;
     const session = state.sessionId;
@@ -717,6 +724,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
         const result = await api<{
           ok?: boolean;
           skipped?: string;
+          nonSpeech?: boolean;
           transcriptionNeedsReview?: boolean;
         }>('react', {
           video: window,
@@ -730,9 +738,22 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
             ['unchanged-input', 'stale-screen'].includes(result.skipped || ''))
         )
           temporal.current.acknowledge(window);
-        if (result.ok || ['unchanged-input', 'stale-screen'].includes(result.skipped || '')) {
+        if (result.ok || ['unchanged-input', 'stale-screen', 'backoff'].includes(result.skipped || '')) {
           answeredVersion = requestSpeechVersion;
-          nextAttemptAt = requestedAt + current.settings.intervalSeconds * 1000;
+          const hadSpeechOrMessage =
+            requestSpeechVersion > (current.nativeAudio?.applied || 0) + (current.subscriptionSound?.applied || 0) ||
+            speechVersion > answeredVersion ||
+            (result.ok && result.skipped !== 'unchanged-input' && !result.nonSpeech);
+          if (result.skipped === 'unchanged-input' || result.skipped === 'backoff') {
+            idleStreak++;
+          } else if (hadSpeechOrMessage) {
+            idleStreak = 0;
+          }
+          const baseMs = current.settings.intervalSeconds * 1000;
+          const factor = idleStreak >= 3 ? 3 : idleStreak >= 2 ? 2 : 1;
+          const effectiveMs =
+            factor > 1 ? Math.min(Math.max(baseMs, 15000), baseMs * factor) : baseMs;
+          nextAttemptAt = Date.now() + effectiveMs;
         } else {
           const pendingSpeechRetry =
             speechVersion +
@@ -815,6 +836,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     stopPicture,
     stopScreen,
     startMic,
+    reconnectMic,
     stopMic,
     stopAll,
     say,

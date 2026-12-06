@@ -38,6 +38,7 @@ export function SettingsDialog({
   onSaved: () => void;
 }) {
   const [draft, setDraft] = useState<Settings>(() => structuredClone(initial));
+  const [blockedWordsText, setBlockedWordsText] = useState(() => initial.blockedWords.join(', '));
   const [active, setActive] = useState<TabId>(initialTab);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -513,10 +514,18 @@ export function SettingsDialog({
             <label className="set-field">
               금칙어 (쉼표로 구분)
               <input
-                value={draft.blockedWords.join(',')}
-                onChange={(e) =>
-                  update('blockedWords', e.target.value.split(',').filter(Boolean))
-                }
+                value={blockedWordsText}
+                onChange={(e) => {
+                  const raw = e.target.value;
+                  setBlockedWordsText(raw);
+                  update(
+                    'blockedWords',
+                    raw
+                      .split(',')
+                      .map((w) => w.trim())
+                      .filter(Boolean),
+                  );
+                }}
               />
             </label>
             <label className="set-check">
@@ -541,7 +550,7 @@ export function SettingsDialog({
       case 'connection':
         return (
           <>
-            <ConnectionPanel state={state} />
+            <ConnectionPanel state={state} showNativeAudio={false} />
             {!['codex', 'ollama'].includes(state.provider.kind || '') && (
               <label className="set-field">
                 OpenAI API 키 (앱 종료 시 삭제)

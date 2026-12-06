@@ -498,6 +498,7 @@ export function recordReactionExperience(
       studio.reactions.drop(m.diagnosticId, 'duplicate');
       return false;
     });
+  let picked = [];
   if (studio.autonomy) {
     const clipSpeech = studio.speechInbox.sources(speechBatch.ids);
     const styleSourceId = speechBatch.ids.length
@@ -512,47 +513,69 @@ export function recordReactionExperience(
         sourceId: styleSourceId,
         capturedAt,
       });
-      studio.clipFeatures.spectatorPicks(observation, {
-        image,
-        speech: speechBatch.ids.length ? clipSpeech.map((e) => e.text).join('\n') : speech,
-        witnesses,
-        capturedAt,
-        liveSpeech: clipSpeech,
-        heardByViewer: Object.fromEntries(
-          Object.entries(personalContext.viewerContext).map(([id, p]) => [id, p.heardSounds]),
-        ),
-      });
+      picked =
+        studio.clipFeatures.spectatorPicks(observation, {
+          image,
+          speech: speechBatch.ids.length ? clipSpeech.map((e) => e.text).join('\n') : speech,
+          witnesses,
+          capturedAt,
+          liveSpeech: clipSpeech,
+          heardByViewer: Object.fromEntries(
+            Object.entries(personalContext.viewerContext).map(([id, p]) => [id, p.heardSounds]),
+          ),
+        }) || [];
     } catch (error) {
       studio.log(`관객 경험 저장 보류: ${error.message}`);
     }
   }
   if (
-    !studio.autonomy &&
+    picked.length === 0 &&
     studio.settings.autoHighlights &&
     observation.positiveMoment?.positive &&
     observation.positiveMoment.impact >= 0.8 &&
     observation.confidence >= 0.75 &&
     observation.excitement >= 0.8
   ) {
-    try {
-      studio.clips.create({
-        game: result.observation.game,
-        scene: result.observation.scene,
-        title: result.observation.positiveMoment.reason,
-        participants: studio.settings.personas
-          .filter((p) => ['active', 'lurking'].includes(studio.audience.presence[p.id]))
-          .map((p) => ({ id: p.id, name: p.name })),
-        messages: studio.messages,
-        image,
-        sessionId: studio.sessionId,
-        source: 'automatic-moment',
-        startedAt: studio.startedAt,
-        signature: result.observation.positiveMoment.signature,
-        observedAt: studio.lastRequest,
-      });
-      studio.publish();
-    } catch (error) {
-      studio.log(`자동 핫클립 저장 보류: ${error.message}`);
+    const clipText = `${observation.positiveMoment.reason || ''} ${observation.scene || ''}`
+      .normalize('NFKC')
+      .toLocaleLowerCase();
+    const hasBlockedWord = (studio.settings.blockedWords || []).some((w) =>
+      clipText.includes(
+        String(w || '')
+          .normalize('NFKC')
+          .toLocaleLowerCase(),
+      ),
+    );
+    const normSig = String(observation.positiveMoment.signature || '')
+      .normalize('NFKC')
+      .toLocaleLowerCase()
+      .replace(/[\s\p{P}\p{S}]+/gu, '');
+    const signature = normSig ? `${studio.sessionId}:auto:${normSig}` : '';
+    const onCooldown = studio.clips.data.some(
+      (c) => c.source !== 'manual' && studio.now() - c.createdAt < 60000,
+    );
+    const dupSig = signature && studio.clips.data.some((c) => c.signature === signature);
+    if (!hasBlockedWord && !onCooldown && !dupSig) {
+      try {
+        studio.clips.create({
+          game: game.id === 'auto' ? observation.game : game.name,
+          scene: observation.scene,
+          title: observation.positiveMoment.reason,
+          participants: studio.settings.personas
+            .filter((p) => witnesses.includes(p.id) && !p.system)
+            .map((p) => ({ id: p.id, name: p.name })),
+          messages: studio.messages,
+          image,
+          sessionId: studio.sessionId,
+          source: 'automatic-moment',
+          startedAt: studio.startedAt,
+          signature,
+          observedAt: capturedAt,
+        });
+        studio.publish();
+      } catch (error) {
+        studio.log(`자동 핫클립 저장 보류: ${error.message}`);
+      }
     }
   }
   if (

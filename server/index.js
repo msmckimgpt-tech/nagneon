@@ -148,12 +148,13 @@ async function startServerImpl(
     for (const name of ['world', 'clips']) namedStores.get(name).store.forbidRecovery = true;
   };
   const useStore = (name, schema, initial) => {
-    if (!persist) return { data: initial(), save: () => {} };
+    if (!persist)
+      return { data: initial(), save: () => {}, scheduleSave: () => {}, flush: () => null };
     const store = new JsonStore(resolve(dataDir, name + '.json'), {
       validate: (value) => schema.parse(value),
       initial,
       backupCount: 3,
-      skipUnchanged: name === 'world',
+      skipUnchanged: name === 'world' || name === 'ai-control',
       forbidRecovery:
         (name === 'world' && worldFormat.protected) ||
         (name === 'clips' && profileFormat?.minReader >= 3),
@@ -171,6 +172,8 @@ async function startServerImpl(
         }
         return store.save(value);
       },
+      scheduleSave: (value, hooks) => store.scheduleSave(value, 1500, hooks),
+      flush: () => store.flush(),
     };
   };
 
@@ -420,9 +423,11 @@ async function startServerImpl(
     return owner.acceptInput(entry, async () => {
       if (!speechRecovery) throw new Error('로컬 원음 보존을 사용할 수 없습니다.');
       let captureStopErrors = Promise.resolve([]);
+      let captureOk = false;
       try {
         if (subscriptionSound.inputs.has(entry.inputEpoch)) subscriptionSound.capture(entry);
         else nativeAudio.capture(entry);
+        captureOk = true;
       } catch {
         nativeAudio.error =
           '원격 청취 입력을 확인하지 못해 전송을 중단했습니다. 원음 저장은 계속합니다.';
@@ -435,6 +440,18 @@ async function startServerImpl(
           source: subscriptionSound.inputs.has(entry.inputEpoch) ? 'system-output' : 'microphone',
         });
       } catch (error) {
+        if (captureOk && typeof owner.markStorageDegraded === 'function') {
+          owner.markStorageDegraded(entry.inputEpoch, error);
+          try {
+            studio.publish();
+          } catch {}
+          return {
+            duplicate: false,
+            degraded: true,
+            durableThrough: entry.startFrame + entry.frameCount,
+            storageNearlyFull: false,
+          };
+        }
         nativeAudio.error = error.message;
         const stopped = await Promise.all([captureStopErrors, stopSpeechInputs('storage-error')]);
         const failures = [error, ...stopped.flat()];
@@ -693,6 +710,7 @@ async function startServerImpl(
           invoke('probe', () => probe.cancel()),
           invoke('studio', async () => {
             studio.close();
+            aiControl.flush?.();
             await provider.close?.();
           }),
           invoke('speech', () => speech.close()),

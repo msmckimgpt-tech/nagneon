@@ -130,7 +130,8 @@ export class SubscriptionVoice {
   }
   async start(value, signal) {
     await this.ready;
-    this.stopUnconfirmed = false;
+    if (this.stopUnconfirmed)
+      throw Error('이전 음성 호스트 종료를 확인하지 못했습니다. 앱을 종료한 뒤 다시 연결해주세요.');
     this.allowed();
     signal?.throwIfAborted();
     const input = Start.parse(value);
@@ -326,6 +327,16 @@ export class SubscriptionVoice {
       throw Error('음성 화면 근거의 전송이 밀리고 있습니다.');
     s.pendingContexts.set(entry.startFrame, entry.capture);
   }
+  markStorageDegraded(inputEpoch, error) {
+    const s = this.inputs.get(inputEpoch);
+    if (s) {
+      s.storageDegraded = true;
+      s.durable = Math.max(s.durable, s.frame);
+    }
+    this.storageWarning =
+      error?.message || '원음 복구 파일 저장이 일시 중단됐지만 실시간 청취는 유지합니다.';
+    if (s?.active) void this.pump();
+  }
   async stored(entry, result) {
     const s = this.inputs.get(entry.inputEpoch);
     if (!s || s.sessionId !== entry.sessionId) return;
@@ -442,6 +453,10 @@ export class SubscriptionVoice {
       if (!plan) {
         const group = run.transcript.ready(this.now());
         if (group) {
+          if (!group.final && !group.text.replace(/[.,!?…。，！？\s]+/gu, '')) {
+            run.transcript.acknowledge(group.ids);
+            return;
+          }
           if (
             run.kind === 'recovery' &&
             (group.endMs <= run.leadMs ||
@@ -570,23 +585,31 @@ export class SubscriptionVoice {
       [...this.runs.values()].some((run) => run.kind === 'recovery' && this.isRunActive(run))
     )
       return { recovery: null };
-    for (const s of this.inputs.values()) {
+    for (const s of [...this.inputs.values()].reverse()) {
       if (s === owner || s.active || s.sessionId !== this.studio.sessionId || !s.clock) continue;
+      if (this.inputSource === 'system-output' && s.publications.length === 0 && !s.lastMeaningAt)
+        continue;
       this.markTail(s);
-      const range = s.unresolved.find(
-        (range) =>
-          range.attempts < 2 &&
-          this.now() - (s.startedAt + (range.frameStart / RATE) * 1000) < SCREEN_RETENTION,
-      );
+      let range = null;
+      for (let i = s.unresolved.length - 1; i >= 0; i--) {
+        const candidate = s.unresolved[i];
+        if (
+          candidate.attempts < 2 &&
+          this.now() - (s.startedAt + (candidate.frameEnd / RATE) * 1000) < SCREEN_RETENTION
+        ) {
+          range = candidate;
+          break;
+        }
+      }
       if (!range) continue;
-      const frameEnd = Math.min(range.frameEnd, range.frameStart + 12 * RATE),
-        piece = { ...range, frameEnd, attempts: range.attempts + 1, status: 'replay-pending' };
+      const frameStart = Math.max(range.frameStart, range.frameEnd - 12 * RATE),
+        piece = { ...range, frameStart, attempts: range.attempts + 1, status: 'replay-pending' };
       const index = s.unresolved.indexOf(range);
       s.unresolved.splice(
         index,
         1,
+        ...(frameStart > range.frameStart ? [{ ...range, frameEnd: frameStart }] : []),
         piece,
-        ...(frameEnd < range.frameEnd ? [{ ...range, frameStart: frameEnd }] : []),
       );
       owner.recoveryCount++;
       const run = {
@@ -779,9 +802,10 @@ export class SubscriptionVoice {
       ),
     );
     if (frameEnd <= frameStart) throw Error('복구 발언이 원음 구간 밖에 있습니다.');
-    if (frameEnd > s.durable) return null;
+    const readyThrough = s.storageDegraded ? s.frame : s.durable;
+    if (frameEnd > readyThrough) return null;
     const paddedStart = Math.max(0, frameStart - RATE / 2),
-      paddedEnd = Math.min(s.durable, frameEnd + RATE / 2);
+      paddedEnd = Math.min(readyThrough, frameEnd + RATE / 2);
     const startedAt = s.startedAt + (paddedStart / RATE) * 1000,
       endedAt = s.startedAt + (paddedEnd / RATE) * 1000;
     if (endedAt <= startedAt || endedAt - startedAt > 15000)
@@ -966,7 +990,7 @@ export class SubscriptionVoice {
         last.frameEnd = frameEnd;
       else ranges.push(next);
     }
-    s.unresolved = s.retainedRanges
+    const unbounded = s.retainedRanges
       ? ranges.flatMap((range) =>
           s.retainedRanges
             .map((saved) => ({
@@ -977,6 +1001,16 @@ export class SubscriptionVoice {
             .filter((range) => range.frameEnd > range.frameStart),
         )
       : ranges;
+    // Prune stale unattempted silence gaps beyond the recoverable window so
+    // long sessions never accumulate hundreds of historical tail entries.
+    const retentionWindow = SCREEN_RETENTION;
+    s.unresolved = unbounded.filter(
+      (range) =>
+        range.attempts > 0 ||
+        range.status !== 'tail-unconfirmed' ||
+        !s.startedAt ||
+        this.now() - (s.startedAt + (range.frameEnd / RATE) * 1000) < retentionWindow,
+    );
   }
   async refreshRetainedAudio(input) {
     if (typeof this.recovery?.entries !== 'function') return;
@@ -1046,7 +1080,7 @@ export class SubscriptionVoice {
     });
     this.hostStopDoneFor = s;
     if (failures.length) {
-      this.stopErrors = failures;
+      this.stopErrors = [...(this.stopErrors || []), ...failures];
       this.error = '음성 호스트 종료를 확인하지 못했습니다. 앱을 종료한 뒤 다시 연결해주세요.';
       this.stopUnconfirmed = true;
     }
@@ -1102,7 +1136,6 @@ export class SubscriptionVoice {
       await mkdir(this.dir, { recursive: true });
       await appendFile(join(this.dir, `voice-${Math.floor(at / 60000)}.jsonl`), line, {
         mode: 0o600,
-        flush: true,
       });
     });
     this.writes = operation

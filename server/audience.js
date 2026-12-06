@@ -95,14 +95,8 @@ export class Audience {
             this.presence[p.id] = 'away';
             continue;
           }
-          if (
-            p.id === settings.managerId ||
-            (!(m.presenceMemory?.cooldownSeconds > 0) &&
-              this.random() <
-                Math.min(0.95, 0.5 + m.affinity * 0.35 + Math.min(0.1, m.seconds / 7200)))
-          )
-            events.push(this.join(p, settings, now));
-          else this.presence[p.id] = 'away';
+          if (m.presenceMemory) m.presenceMemory.cooldownSeconds = 0;
+          events.push(this.join(p, settings, now));
         }
         this.save(this.data);
         return events;
@@ -182,11 +176,7 @@ export class Audience {
         else if (this.random() < 0.08)
           this.setPresence(
             p.id,
-            this.random() < settings.lurkRatio
-              ? 'lurking'
-              : this.random() < 0.12
-                ? 'away'
-                : 'active',
+            this.random() < settings.lurkRatio ? 'lurking' : 'active',
             now,
           );
       }
@@ -298,8 +288,15 @@ export class Audience {
   message(personaId, text, settings) {
     const m = this.data.members[personaId];
     if (!m) return;
-    m.memories.push(text);
-    m.memories = m.memories.slice(-8);
+    const clean = String(text || '').replace(/[\s\p{P}\p{S}ㅋㅎㅠㅜ]+/gu, '');
+    if (
+      clean.length >= 4 &&
+      !/^[ㄱ-ㅎㅏ-ㅣ]+$/u.test(clean) &&
+      m.memories.at(-1) !== text
+    ) {
+      m.memories.push(text);
+      m.memories = m.memories.slice(-8);
+    }
     for (const id of this.addressing(settings)(text))
       if (id !== personaId) m.peers[id] = Math.min(20, (m.peers[id] || 0) + 1);
   }

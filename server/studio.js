@@ -149,6 +149,11 @@ export class Studio extends EventEmitter {
     this.busy = false;
     this.audioBusy = false;
     this.lastRequest = 0;
+    this.lastCompletedAt = 0;
+    this.idleNoSpeechStreak = 0;
+    this.sessionGameSeconds = new Map();
+    this.lastObservedGame = '';
+    this.lastObservedGameAt = 0;
     this.lastSpeaker = new Map();
     this.observation = null;
     this.lastError = '';
@@ -397,6 +402,9 @@ export class Studio extends EventEmitter {
     return { rejected, rejectedIds };
   }
   configure(settings) {
+    if (this.busy && !this.backgroundScheduler?.active)
+      throw new Error('관객 응답이 끝난 뒤 설정을 변경하세요.');
+    if (this.backgroundScheduler?.active) this.backgroundScheduler.interrupt();
     if (this.running && settings?.mode && settings.mode !== this.settings.mode)
       throw new Error('방송 모드(리허설/실제 방송)는 방송을 종료한 뒤 변경하세요.');
     const next = Settings.parse(this.autonomy ? this.autonomy.configure(settings) : settings);
@@ -574,13 +582,30 @@ export class Studio extends EventEmitter {
           const publicMvp =
             [...publicByDonor.values()].sort((a, b) => b.total - a.total)[0] || null;
           const allMvp = [...allByDonor.values()].sort((a, b) => b.total - a.total)[0] || null;
+          const longestObserved = [...(this.sessionGameSeconds || new Map()).entries()].sort(
+            (a, b) => b[1] - a[1],
+          )[0]?.[0];
+          const obsGame = String(this.observation?.game || '').trim();
+          const cleanObsGame = ['자동 인식', '알 수 없음', 'unknown', 'none', '없음'].includes(
+            obsGame.toLocaleLowerCase(),
+          )
+            ? ''
+            : obsGame;
+          const presetGame =
+            this.settings.gameId !== 'auto'
+              ? this.settings.games.find((g) => g.id === this.settings.gameId)?.name || ''
+              : this.settings.category === 'just-chatting'
+                ? 'Just Chatting'
+                : '';
           const gameName =
-            this.observation?.game ||
-            this.settings.games.find((g) => g.id === this.settings.gameId)?.name ||
-            '';
-          const lastStreamer = sessionMsgs
-            .filter((m) => m.kind === 'streamer' && m.text?.trim())
-            .at(-1);
+            longestObserved || cleanObsGame || this.lastObservedGame || presetGame || '';
+          const streamerMsgs = sessionMsgs.filter((m) => m.kind === 'streamer' && m.text?.trim());
+          const meaningful = (text) => {
+            const clean = String(text || '').replace(/[\s\p{P}\p{S}ㅋㅎㅠㅜ]+/gu, '');
+            return clean.length >= 4 && !/^[ㄱ-ㅎㅏ-ㅣ]+$/u.test(clean);
+          };
+          const lastStreamer =
+            [...streamerMsgs].reverse().find((m) => meaningful(m.text)) || streamerMsgs.at(-1);
           const endingJournal = lastStreamer
             ? this.journal.data.entries.find((e) => e.id === lastStreamer.id)
             : null;
@@ -794,7 +819,7 @@ export class Studio extends EventEmitter {
     } = {},
   ) {
     const obs = Observation.parse(observation);
-    if (!fictional && obs.sceneObserved !== false)
+    if (!fictional && obs.sceneObserved !== false) {
       this.observation = {
         game: obs.game,
         scene: obs.scene,
@@ -806,6 +831,22 @@ export class Studio extends EventEmitter {
         },
         at: observedAt,
       };
+      const obsGame = String(obs.game || '').trim();
+      if (
+        obs.confidence >= 0.7 &&
+        obsGame &&
+        !['자동 인식', '알 수 없음', 'unknown', 'none', '없음'].includes(
+          obsGame.toLocaleLowerCase(),
+        )
+      ) {
+        const step = this.lastObservedGameAt
+          ? Math.min(60, Math.max(1, (observedAt - this.lastObservedGameAt) / 1000))
+          : 5;
+        this.sessionGameSeconds.set(obsGame, (this.sessionGameSeconds.get(obsGame) || 0) + step);
+        this.lastObservedGame = obsGame;
+        this.lastObservedGameAt = observedAt;
+      }
+    }
     const responseWait =
       origin === 'live' && this.settings.mode === 'live' && Number.isFinite(responseStartedAt)
         ? Math.max(0, this.now() - responseStartedAt)
@@ -1145,7 +1186,7 @@ export class Studio extends EventEmitter {
     const speechHearers = speechBatch.ids.length ? this.speechInbox.hearers(speechBatch.ids) : null;
     if (this.now() < this.retryAt) return { skipped: 'backoff' };
     if (
-      this.now() - Math.max(this.lastRequest, this.viewing.checkedAt) <
+      this.now() - Math.max(this.lastRequest, this.lastCompletedAt || 0, this.viewing.checkedAt) <
         this.settings.intervalSeconds * 1000 &&
       !speech
     )
@@ -1157,6 +1198,22 @@ export class Studio extends EventEmitter {
     if (prepared.annotationOnly) return { ok: true, nonSpeech: true };
     if (prepared.skipped) return prepared;
     const { viewing, frames, screenTimeline, idleConversation, watchingCompany } = prepared;
+    if (
+      speech.trim() ||
+      this.sound?.events?.some((e) => !e.silent && this.now() - e.endedAt < 30000)
+    ) {
+      this.idleNoSpeechStreak = 0;
+    } else if (!idleConversation && this.idleNoSpeechStreak >= 2) {
+      const baseMs = this.settings.intervalSeconds * 1000;
+      const backoffMs =
+        this.idleNoSpeechStreak >= 3
+          ? Math.min(Math.max(baseMs, 15000), baseMs * 3)
+          : Math.min(Math.max(baseMs, 15000), baseMs * 2);
+      if (this.now() - Math.max(this.lastRequest, this.lastCompletedAt || 0) < backoffMs) {
+        this.reactions.skip('backoff');
+        return { skipped: 'backoff' };
+      }
+    }
     image = prepared.image;
     const aiFeature = idleConversation ? 'ambient' : 'reaction';
     if (this.settings.mode === 'live' && !this.ai.allowed(aiFeature)) {
@@ -1176,6 +1233,8 @@ export class Studio extends EventEmitter {
     const signal = AbortSignal.any([this.controller.signal, operation.controller.signal]);
     this.lastRequest = viewing?.at ?? this.now();
     this.busy = true;
+    const beforeMsgsLen = this.messages.length;
+    const beforeQueueLen = this.queue.length;
     this.lastError = '';
     this.publish();
     try {
@@ -1213,15 +1272,30 @@ export class Studio extends EventEmitter {
           advicePolicy,
           ambient,
         } = context;
+        const hasConfiguredViewers = this.settings.personas.some(
+          (p) => p.enabled && !p.system && p.id !== this.settings.managerId,
+        );
+        const eligibleViewers = eligiblePersonas.filter(
+          (p) => !p.system && p.id !== this.settings.managerId,
+        ).length;
+        const mgrCtx = personalContext.viewerContext[this.settings.managerId];
+        const managerCanSpeak =
+          eligiblePersonas.some((p) => p.id === this.settings.managerId) &&
+          (mgrCtx?.conversationRhythm?.addressed ||
+            (mgrCtx?.chatHistory || []).some((m) => !m.fictional && m.kind === 'chat'));
+        if (hasConfiguredViewers && eligibleViewers === 0 && !managerCanSpeak) {
+          if (viewing) this.viewing.acknowledge(viewing);
+          this.speechInbox.acknowledge(speechBatch.ids);
+          this.reactions.skip('no-eligible-viewers');
+          return { skipped: 'no-eligible-viewers' };
+        }
         this.reserveCall();
         diagnosticId = this.reactions.begin({
           hasSpeech: !!speech,
           frameCount: idleConversation ? 0 : frames.length || (image ? 1 : 0),
           present: witnesses.length,
           eligible: eligiblePersonas.length,
-          eligibleViewers: eligiblePersonas.filter(
-            (p) => !p.system && p.id !== this.settings.managerId,
-          ).length,
+          eligibleViewers,
           lurkingEligible: eligiblePersonas.filter(
             (p) => this.audience.presence[p.id] === 'lurking',
           ).length,
@@ -1396,6 +1470,17 @@ export class Studio extends EventEmitter {
       this.trace.finishRequest(diagnosticId, diagnosticOutcome);
       if (this.liveReaction === operation) this.liveReaction = null;
       if (epoch === this.epoch) {
+        if (!operation.superseded) {
+          this.lastCompletedAt = this.now();
+          if (diagnosticOutcome === 'accepted') {
+            const produced =
+              this.messages.length > beforeMsgsLen ||
+              this.queue.length > beforeQueueLen ||
+              (this.observation?.excitement ?? 0) >= 0.4;
+            if (speech.trim() || produced) this.idleNoSpeechStreak = 0;
+            else this.idleNoSpeechStreak = (this.idleNoSpeechStreak || 0) + 1;
+          }
+        }
         this.busy = false;
         this.publish();
       }

@@ -44,6 +44,7 @@ export class ContinuousListening {
   backlogExceeded = false;
   storageError = false;
   storageFull = false;
+  storageDegraded = false;
   disposeCapture: (() => void) | null = null;
   subscription: SubscriptionVoiceStream | null = null;
   retryTimer: ReturnType<typeof setInterval> | null = null;
@@ -313,6 +314,24 @@ export class ContinuousListening {
       startFrame: entry.startFrame,
       frameCount: count,
     });
+    if (this.options.remote && this.storageFull) {
+      if (entry.capture) {
+        void fetch(`/api/${this.endpoint}/context`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Backseat-Client': 'studio' },
+          body: JSON.stringify({
+            sessionId: this.options.sessionId,
+            inputEpoch: this.inputEpoch,
+            startFrame: entry.startFrame,
+            capture: entry.capture,
+          }),
+        }).catch(() => {});
+      }
+      this.durableThrough = this.rawStart;
+      this.continuity.advanceDurable(this.durableThrough);
+      this.releaseSegments();
+      return;
+    }
     this.rawQueue.push(entry);
     this.queuedBytes += samples.byteLength;
     void this.uploadRaw();
@@ -320,10 +339,19 @@ export class ContinuousListening {
     // storage itself has failed; those unsaved bytes would be lost on exit.
     if (this.storageError && this.queuedBytes > MAX_BACKLOG_BYTES && !this.backlogExceeded) {
       this.backlogExceeded = true;
-      this.options.onError(
-        '원음 저장 장치가 오래 실패해 미저장 음성이 메모리 한도에 도달했습니다. 마이크를 중지했습니다. 앱을 종료하면 미저장 원음은 복구할 수 없습니다.',
-      );
-      this.options.onStorageFailure?.();
+      if (this.options.remote) {
+        this.rawQueue = [];
+        this.queuedBytes = 0;
+        if (!this.storageDegraded) {
+          this.storageDegraded = true;
+          this.options.onStorageFailure?.();
+        }
+      } else {
+        this.options.onError(
+          '원음 저장 장치가 오래 실패해 미저장 음성이 메모리 한도에 도달했습니다. 마이크를 중지했습니다. 앱을 종료하면 미저장 원음은 복구할 수 없습니다.',
+        );
+        this.options.onStorageFailure?.();
+      }
     }
   }
   async uploadRaw() {
@@ -336,7 +364,7 @@ export class ContinuousListening {
         try {
           const append =
             typeof window === 'undefined' ? undefined : window.backseat?.appendSpeechRaw;
-          let result: { durableThrough: number; storageNearlyFull?: boolean };
+          let result: { durableThrough: number; storageNearlyFull?: boolean; degraded?: boolean };
           if (append) {
             const bytes = new Uint8Array(
               entry.samples.buffer,
@@ -391,17 +419,40 @@ export class ContinuousListening {
           this.storageError = false;
           this.releaseSegments();
           delay = 1000;
-          if (result.storageNearlyFull && !this.captureStopped) {
-            this.options.onError(
-              '원음 보관 용량이 거의 가득 차서 음성 입력을 중지했습니다. 마지막 원음을 보존하고 있습니다. 지난 원음을 정리하거나 보관 용량을 늘려주세요.',
-            );
-            this.stopCapture();
+          if (result.degraded && !this.storageDegraded) {
+            this.storageDegraded = true;
             this.options.onStorageFailure?.();
+          }
+          if (result.storageNearlyFull && !this.captureStopped) {
+            if (this.options.remote) {
+              if (!this.storageDegraded) {
+                this.storageDegraded = true;
+                this.options.onStorageFailure?.();
+              }
+            } else {
+              this.options.onError(
+                '원음 보관 용량이 거의 가득 차서 음성 입력을 중지했습니다. 마지막 원음을 보존하고 있습니다. 지난 원음을 정리하거나 보관 용량을 늘려주세요.',
+              );
+              this.stopCapture();
+              this.options.onStorageFailure?.();
+            }
           }
         } catch (error) {
           this.storageError = true;
           if (error instanceof Error && /원음 보관 용량이 가득/.test(error.message)) {
             this.storageFull = true;
+            if (this.options.remote) {
+              this.rawQueue = [];
+              this.queuedBytes = 0;
+              this.durableThrough = this.rawStart;
+              this.continuity.advanceDurable(this.durableThrough);
+              this.releaseSegments();
+              if (!this.storageDegraded) {
+                this.storageDegraded = true;
+                this.options.onStorageFailure?.();
+              }
+              return;
+            }
             this.stopCapture();
             this.options.onStorageFailure?.();
             this.options.onError(
@@ -479,7 +530,7 @@ export class ContinuousListening {
       }
       if (Date.now() - this.stoppedAt >= 600000) {
         this.options.onError(
-          '마이크 연결 종료 후에도 처리되지 않은 발언이 있습니다. 최근 24시간의 로컬 원음 파일에서 복구할 수 있습니다.',
+          '마이크 연결 종료 후에도 처리되지 않은 발언이 있습니다. 최근 로컬 원음 파일에서 복구할 수 있습니다.',
         );
         this.close();
       }

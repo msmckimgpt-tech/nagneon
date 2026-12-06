@@ -76,6 +76,31 @@ const STOP_KEYWORDS = new Set([
   '게임',
   'ㄹㅇ',
   'ㄷㄷ',
+  '자동',
+  '인식',
+  '그거',
+  '뭐야',
+  '뭔가',
+  '역시',
+  '아직',
+  '방금',
+  '지금',
+  '하나',
+  '계속',
+  '너무',
+  '많이',
+  '조금',
+  '일단',
+  '그럼',
+  'ㅠㅠ',
+  'ㅜㅜ',
+  'ㅇㅇ',
+  'ㅇㅋ',
+  'ㅂㅂ',
+  'ㅎㅇ',
+  '수고',
+  '잘자',
+  '안녕',
 ]);
 
 export function extractChronicleKeywords(texts = []) {
@@ -141,7 +166,12 @@ export function detectInternalMemes({
     const phraseCounts = new Map();
     for (const m of windowMsgs) {
       const normalized = cleanHandle(m.text);
-      if (normalized.length >= 2 && normalized.length <= 14 && !/^[ㅋㅎ]+$/u.test(normalized)) {
+      if (
+        normalized.length >= 2 &&
+        normalized.length <= 14 &&
+        !/^[ㅋㅎㅠㅜㅇㄴㄱㅅㅂㅈㄷㄹ!?.~,\s]+$/u.test(normalized) &&
+        !STOP_KEYWORDS.has(normalized)
+      ) {
         const entry = phraseCounts.get(normalized) || { count: 0, msgId: m.id, actors: new Set() };
         entry.count++;
         entry.actors.add(m.personaId);
@@ -153,7 +183,13 @@ export function detectInternalMemes({
       .sort((a, b) => b[1].count - a[1].count || a[0].length - b[0].length)[0];
     const shortestCandidate = windowMsgs
       .map((m) => ({ text: cleanHandle(m.text), id: m.id }))
-      .filter((c) => c.text.length >= 2 && c.text.length <= 14 && !/^[ㅋㅎ]+$/u.test(c.text))
+      .filter(
+        (c) =>
+          c.text.length >= 2 &&
+          c.text.length <= 14 &&
+          !/^[ㅋㅎㅠㅜㅇㄴㄱㅅㅂㅈㄷㄹ!?.~,\s]+$/u.test(c.text) &&
+          !STOP_KEYWORDS.has(c.text),
+      )
       .sort((a, b) => a.text.length - b.text.length)[0];
     const chosen = repeated
       ? { text: repeated[0], id: repeated[1].msgId }
@@ -228,15 +264,25 @@ export class BroadcastChronicle {
     for (const m of memes) pushMoment(m.handle);
 
     const streamerMsgs = messages.filter((m) => m.kind === 'streamer' && m.text?.trim());
-    const lastStreamer = streamerMsgs.at(-1);
+    const isMeaningfulUtterance = (text) => {
+      const clean = String(text || '').replace(/[\s\p{P}\p{S}ㅋㅎㅠㅜ]+/gu, '');
+      return clean.length >= 4 && !/^[ㄱ-ㅎㅏ-ㅣ]+$/u.test(clean);
+    };
+    const lastStreamer =
+      [...streamerMsgs].reverse().find((m) => isMeaningfulUtterance(m.text)) || streamerMsgs.at(-1);
     const endingBeat = lastStreamer
       ? String(lastStreamer.text).replace(/\s+/gu, ' ').trim().slice(0, 150)
       : '';
     if (!keyMoments.length && !endingBeat) return null;
 
-    const date = new Date(endedAt).toISOString().slice(5, 10).replace('-', '/');
+    const NON_GAME = new Set(['자동 인식', '알 수 없음', 'unknown', 'none', '없음']);
+    const date = new Date(endedAt + 9 * 3600000).toISOString().slice(5, 10).replace('-', '/');
     const normalizedGame = String(game || '').trim();
-    const cleanGame = normalizedGame === '자동 인식' ? '' : normalizedGame.slice(0, 120);
+    const rawClipGame = String(clips.find((c) => c.game && !NON_GAME.has(String(c.game).trim().toLocaleLowerCase()))?.game || '').trim();
+    const cleanGame =
+      !normalizedGame || NON_GAME.has(normalizedGame.toLocaleLowerCase())
+        ? rawClipGame.slice(0, 120)
+        : normalizedGame.slice(0, 120);
     const entry = BroadcastChronicleEntrySchema.parse({
       sessionId: String(sessionId),
       date,
