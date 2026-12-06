@@ -43,11 +43,14 @@
   flex:1;
   min-height:0;
   display:flex;
+  overflow:hidden;
 }
 .settings-panel{
   flex:1;
   min-width:0;
-  overflow:auto;
+  min-height:0;
+  overflow-y:auto;
+  overflow-x:hidden;
   padding:16px 24px 22px;
 }
 .settings-panel[hidden]{display:none}
@@ -84,17 +87,19 @@
   display:flex;
   align-items:flex-start;
   gap:10px;
-  margin:14px 0;
-  font-size:11px;
-  line-height:1.6;
+  margin:12px 0;
+  font-size:12px;
+  line-height:1.5;
   color:#c2c8d2;
+  cursor:pointer;
 }
 .settings-panel .set-check>span{flex:1;min-width:0}
-.settings-panel .set-check input{
+.settings-panel .set-check>input[type=checkbox]{
   width:16px;
   height:16px;
+  padding:0;
   flex-shrink:0;
-  margin:1px 0 0;
+  margin:2px 0 0;
   accent-color:var(--neon);
 }
 .settings-panel .set-check small{
@@ -153,14 +158,15 @@
 }
 
 .debug-panel fieldset{border:0;padding:0;margin:0;min-width:0}
-.debug-toggle{display:flex;align-items:center;gap:8px;margin:16px 0}
-.debug-toggle input[type=checkbox]{width:auto;margin:0}
+.debug-toggle{display:flex;align-items:center;gap:8px;margin:16px 0;cursor:pointer}
+.debug-toggle input[type=checkbox]{width:16px;height:16px;padding:0;margin:0;flex-shrink:0}
 .debug-panel textarea{font-family:Consolas,monospace;line-height:1.6}
 .debug-panel details{margin:16px 0}
 .provider-picker-fields{border:0;padding:0;margin:12px 0;min-width:0;display:grid;gap:12px}
 
 .routing-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px;border:1px solid #384239;border-radius:10px;background:#20291f;min-width:0}
 .routing-card>label{display:grid;gap:6px;min-width:0;align-content:start}
+.routing-card>label.set-check{display:flex;align-items:center;gap:8px;margin:4px 0}
 .routing-card input:not([type=checkbox]),.routing-card select{width:100%;min-width:0}
 .routing-card>p,.routing-card>small{grid-column:1/-1}
 .routing-card>button{min-width:0;white-space:normal}

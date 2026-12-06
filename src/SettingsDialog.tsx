@@ -670,6 +670,7 @@ export function SettingsDialog({
         {TABS.map((t) => (
           <div
             key={t.id}
+            className="settings-panel"
             role="tabpanel"
             id={panelId(t.id)}
             aria-labelledby={tabId(t.id)}

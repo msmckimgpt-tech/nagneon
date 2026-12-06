@@ -41,7 +41,7 @@ a {
   color: inherit;
   text-decoration: none;
 }
-input,
+input:not([type='checkbox']):not([type='radio']),
 textarea,
 select {
   background: var(--ui-input-background);
@@ -51,6 +51,16 @@ select {
   padding: 11px;
   width: 100%;
   outline: none;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--neon);
+  cursor: pointer;
 }
 input:focus,
 textarea:focus,

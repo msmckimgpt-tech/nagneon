@@ -82,9 +82,8 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
               게임·시스템 소리는 방송과 함께 연결되며 별도로 끄지 않습니다. 다른 앱의
               알림·음악·통화도 Windows 출력 소리에 포함됩니다. 다른 창의 화면은 보내지 않습니다.
             </p>
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <label className="set-check">
               <input
-                style={{ width: 'auto', flexShrink: 0 }}
                 type="checkbox"
                 checked={consent}
                 onChange={(event) => setConsent(event.target.checked)}
