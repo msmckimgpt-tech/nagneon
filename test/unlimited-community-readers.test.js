@@ -7,10 +7,9 @@ import { clipTextSnapshot } from '../server/clip-memory.js';
 import { ClipsData, AudienceData } from '../server/data-schema.js';
 import { ActivityReads, recordActivityRead } from '../server/community-activity-state.js';
 import { Audience } from '../server/audience.js';
-import { Community } from '../server/community.js';
 import { JsonStore } from '../server/storage.js';
 import { startServer } from '../server/index.js';
-import { communityRevision } from '../server/community-activity.js';
+import { communityRevision } from '../server/background-scheduler.js';
 import { defaults } from '../shared/defaults.js';
 
 const readers = Array.from({ length: 300 }, (_, i) => 'reader_' + i);
@@ -89,38 +88,6 @@ test('invalid activity receipts cannot delete a viewer bookmark before validatio
     assert.throws(() => recordActivityRead(target, invalid));
     assert.deepEqual(target, before);
   }
-});
-
-test('300 gallery readers and votes persist through the audience store with private bookmarks', () => {
-  const file = join(directory(), 'audience.json');
-  const store = new JsonStore(file, {
-    validate: (v) => AudienceData.parse(v),
-    initial: () => new Audience().data,
-  });
-  const audience = new Audience(store.load(), (v) => store.save(v));
-  const community = new Community({
-    audience,
-    settings: { streamer: '방장' },
-    now: () => 1000,
-    publish() {},
-  });
-  const post = community.post({ title: '방송 후기', text: '오늘 퍼즐 이야기' });
-  for (const viewerId of readers)
-    community.addComments(
-      post.id,
-      [],
-      undefined,
-      [{ personaId: viewerId, recommended: true }],
-      read(viewerId),
-    );
-  const restarted = store.load().posts.find((p) => p.id === post.id);
-  assert.deepEqual(
-    restarted.activityReads.map((r) => r.viewerId),
-    readers,
-  );
-  assert.deepEqual(restarted.votes, readers);
-  assert.equal(restarted.comments.length, 0);
-  assert.equal(Object.hasOwn(community.get(post.id), 'activityReads'), false);
 });
 
 test('larger rosters retain ID uniqueness, timestamp, hash, source-link and comment-window validation', () => {

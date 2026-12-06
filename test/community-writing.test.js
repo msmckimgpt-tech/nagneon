@@ -1,16 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { communityWritingInstructions } from '../server/community-writing.js';
+import { communityWritingInstructions } from '../server/social-writing.js';
 import { OpenAIProvider, format } from '../server/provider.js';
 import { defaults } from '../shared/defaults.js';
 
 for (const kind of [
   'social-daily',
   'social-mention',
-  'community-review',
   'social-read',
   'social-discuss',
-  'gallery-comment',
   'clip-comment',
 ]) {
   test('editorial contract reaches ' + kind + ' without changing schema or source data', () => {

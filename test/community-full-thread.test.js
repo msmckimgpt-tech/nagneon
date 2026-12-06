@@ -6,7 +6,7 @@ import { Studio } from '../server/studio.js';
 import { Audience } from '../server/audience.js';
 import { Clips } from '../server/clips.js';
 import { AudienceData, ClipsData } from '../server/data-schema.js';
-import { COMMUNITY_COOLDOWN } from '../server/community-activity.js';
+import { COMMUNITY_COOLDOWN } from '../server/background-scheduler.js';
 import { startServer } from '../server/index.js';
 import { defaults } from '../shared/defaults.js';
 
@@ -37,27 +37,24 @@ const output = (messages = [], recommended = true) => ({
 });
 
 function seed(s, kind, count = 150) {
-  const item =
-    kind === 'clip'
-      ? s.clips.create({
-          title: '합성 퍼즐',
-          game: '퍼즐',
-          scene: '마지막 문이 열렸다',
-          participants: [],
-          messages: [
-            {
-              id: 'known-chat',
-              personaId: 'streamer',
-              name: '방장',
-              text: '드디어 열었다',
-              kind: 'streamer',
-              time: s.now(),
-            },
-          ],
-          sessionId: 'synthetic-session',
-          source: 'spectator',
-        })
-      : s.community.post({ title: '합성 방송 이야기', text: '다음에도 퍼즐을 해보자' });
+  const item = s.clips.create({
+    title: '합성 퍼즐',
+    game: '퍼즐',
+    scene: '마지막 문이 열렸다',
+    participants: [],
+    messages: [
+      {
+        id: 'known-chat',
+        personaId: 'streamer',
+        name: '방장',
+        text: '드디어 열었다',
+        kind: 'streamer',
+        time: s.now(),
+      },
+    ],
+    sessionId: 'synthetic-session',
+    source: 'spectator',
+  });
   const rows = Array.from({ length: count }, (_, i) => ({
     text: '공개 합성 댓글 ' + i,
     name: '방장',
@@ -65,14 +62,12 @@ function seed(s, kind, count = 150) {
     parentId: null,
     kind: 'streamer',
   }));
-  if (kind === 'clip') s.clips.commentBatch(item.id, rows);
-  else s.community.addComments(item.id, rows);
+  s.clips.commentBatch(item.id, rows);
   return item.id;
 }
 
 function fixture(t, kind, react = async () => output(), count = 150) {
-  let now = Date.UTC(2026, 9, 1),
-    memeUses = 0;
+  let now = Date.UTC(2026, 9, 1);
   const inputs = [];
   const audience = new Audience({ members: { momo: member() }, posts: [], lore: [] }, (data) =>
     AudienceData.parse(data),
@@ -100,25 +95,16 @@ function fixture(t, kind, react = async () => output(), count = 150) {
   clearInterval(s.timer);
   t.after(() => s.close());
   s.ai.update({ background: true });
-  s.culture.canUse = () => true;
-  s.culture.recordUse = () => {
-    memeUses++;
-  };
   assert.equal(s.social.enabled(), false);
   const id = seed(s, kind, count);
-  const raw = () =>
-    kind === 'clip'
-      ? clips.data.find((c) => c.id === id)
-      : audience.data.posts.find((p) => p.id === id);
+  const raw = () => clips.data.find((c) => c.id === id);
   const visit = async (ms = 60001) => {
     now += ms;
     s.pump();
     await s.communityActivity.active?.promise;
   };
   const recommend = (value) =>
-    kind === 'clip'
-      ? clips.commentBatch(id, [], { votes: [{ personaId: 'momo', recommended: value }] })
-      : s.community.addComments(id, [], undefined, [{ personaId: 'momo', recommended: value }]);
+    clips.commentBatch(id, [], { votes: [{ personaId: 'momo', recommended: value }] });
   return {
     s,
     id,
@@ -132,13 +118,10 @@ function fixture(t, kind, react = async () => output(), count = 150) {
     get now() {
       return now;
     },
-    get memeUses() {
-      return memeUses;
-    },
   };
 }
 
-for (const kind of ['clip', 'gallery']) {
+for (const kind of ['clip']) {
   for (const triesComment of [false, true])
     test(`a full ${kind} permits autonomous reading and a vote even when the provider ${triesComment ? 'tries a forbidden comment' : 'stays silent'}`, async (t) => {
       const f = fixture(t, kind, async () => output(triesComment ? [message({ meme: true })] : []));
@@ -153,7 +136,6 @@ for (const kind of ['clip', 'gallery']) {
       assert.equal(f.raw().activityReads.length, 1);
       assert.equal(f.raw().activityReads[0].viewerId, 'momo');
       assert.equal(f.s.ai.snapshot().recent[0].activityResult, 'read-only');
-      assert.equal(f.memeUses, 0, 'a suppressed comment does not consume a published meme use');
       if (kind === 'clip') {
         assert.equal(f.inputs[0].special.clip.comments.length, 30);
         assert.equal(f.raw().readings[0].comments.length, 30);
@@ -377,35 +359,9 @@ test('a clip filled during the request suppresses the late comment but remembers
       .some((m) => m.id === unseen.id),
     false,
   );
-  assert.equal(f.memeUses, 0);
   assert.equal(
     f.s.communityActivity.candidates(f.now + COMMUNITY_COOLDOWN + 1).length,
     1,
     'a real unseen peer comment remains a reason to return later',
   );
-});
-
-test('a gallery filled during the request keeps its strict snapshot fence and discards every late effect', async (t) => {
-  let finish;
-  t.after(() => finish?.(output()));
-  const f = fixture(
-    t,
-    'gallery',
-    () =>
-      new Promise((r) => {
-        finish = r;
-      }),
-    149,
-  );
-  const pending = f.visit();
-  assert.equal(f.calls, 1);
-  assert.equal(f.inputs[0].special.commentingAllowed, true);
-  f.s.community.comment(f.id, { text: '요청 뒤에 추가된 새 내용' });
-  const before = structuredClone(f.raw());
-  finish(output([message({ meme: true })]));
-  await pending;
-  assert.match(f.s.communityActivity.lastError, /게시글이 바뀌었습니다/);
-  assert.deepEqual(f.raw(), before);
-  assert.equal(f.raw().activityReads, undefined);
-  assert.equal(f.memeUses, 0);
 });

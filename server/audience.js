@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { normalizeLore, relevantLore, LEGACY_NO_EXPIRY } from './community-lore.js';
 import profiles from '../shared/discovery.json' with { type: 'json' };
 import { createViewerAddressResolver } from './viewer-addressing.js';
-import { galleryPost } from './community.js';
 import {
   resetPresenceRuntime,
   tickAutonomousPresence,
@@ -12,7 +10,7 @@ import {
 /** Research-inspired simulation. Probabilities are product choices, not measured conversion rates. */
 export class Audience {
   constructor(data = { members: {}, lore: [], posts: [] }, save = () => {}, random = Math.random) {
-    this.data = { ...data, lore: normalizeLore(data.lore) };
+    this.data = { ...data, lore: Array.isArray(data?.lore) ? data.lore : [], posts: Array.isArray(data?.posts) ? data.posts : [] };
     this.save = save;
     this.random = random;
     this.presence = {};
@@ -292,8 +290,8 @@ export class Audience {
               '직접 초대한 관객. 개인 설정과 실제 기억을 따른다.',
           };
         }),
-      lore: relevantLore(this.data.lore, speech),
-      offStreamPosts: this.data.posts.slice(-8).map(galleryPost),
+      lore: [],
+      offStreamPosts: [],
       rhythm: excitement > 0.75 ? '짧은 공동 반응 뒤 안정' : '평소 대화. 침묵과 관망도 자연스럽다',
     };
   }
@@ -304,29 +302,5 @@ export class Audience {
     m.memories = m.memories.slice(-8);
     for (const id of this.addressing(settings)(text))
       if (id !== personaId) m.peers[id] = Math.min(20, (m.peers[id] || 0) + 1);
-  }
-  post(post) {
-    if (this.data.posts.length >= 200)
-      throw Error('게시판 글은 200개까지 보관합니다. 이전 글을 정리해주세요.');
-    const next = structuredClone(this.data);
-    next.posts.push(post);
-    this.save(next);
-    this.data = next;
-  }
-  lore(text) {
-    const next = structuredClone(this.data),
-      entry = { id: randomUUID(), text, createdAt: Date.now(), expiresAt: LEGACY_NO_EXPIRY };
-    next.lore.push(entry);
-    this.save(next);
-    this.data = next;
-    return entry;
-  }
-  forgetLore(id) {
-    const next = structuredClone(this.data);
-    next.lore = next.lore.filter((item) => item.id !== id);
-    if (next.lore.length === this.data.lore.length) return false;
-    this.save(next);
-    this.data = next;
-    return true;
   }
 }

@@ -113,8 +113,8 @@ test('directory junctions cannot redirect manual deletion or capture outside the
 
 test('retention settings accept bounded choices only', () => {
   assert.deepEqual(SpeechRetentionConfig.parse(defaultSpeechRetention()), {
-    retentionHours: 24,
-    maxBytes: 2 * 1024 ** 3,
+    retentionHours: 1,
+    maxBytes: 256 * 1024 ** 2,
   });
   assert.throws(() => SpeechRetentionConfig.parse({ retentionHours: 0, maxBytes: Infinity }));
   assert.throws(() =>

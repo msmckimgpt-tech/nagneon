@@ -14,9 +14,30 @@ export type TutorialState = {
   overlayAdjusted: boolean;
   overlayClosed: boolean;
 };
-import type { GalleryPost } from './CommunityGallery';
 import type { ClipSummary } from './HotClips';
-import type { EconomyState } from './SpecialStudio';
+
+export type GalleryPost = {
+  id: string;
+  title?: string;
+  category?: string;
+  name: string;
+  text: string;
+  time: number;
+  kind: string;
+};
+export type EconomyState = {
+  balance: number;
+  wallets: Record<string, { balance: number; cap: number; nextRefillAt: number | null }>;
+  ledger: {
+    id: string;
+    at: number;
+    kind: string;
+    amount: number;
+    text: string;
+    name?: string;
+    personaId?: string;
+  }[];
+};
 export type Persona = {
   id: string;
   name: string;

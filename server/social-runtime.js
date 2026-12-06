@@ -7,11 +7,6 @@ import { socialContentHash, socialDiscussionHash, similarSocialText } from './so
 import { Persona, Observation } from './schema.js';
 import { communities, digest, SocialPreferencePatch } from './social-runtime-state.js';
 import { transcriptAnomaly } from './transcript-correction.js';
-import {
-  publicStoredTrendFact,
-  isCurrentStoredTrendFact,
-  STORED_TREND_INSTRUCTION,
-} from './culture/trend-fact-context.js';
 
 const normalize = (s) => s.normalize('NFKC').toLocaleLowerCase();
 const querySchema = z
@@ -124,7 +119,6 @@ export class SocialRuntime {
   }
   projection(t) {
     const r = this.data().residents.find((r) => r.id === t.residentId);
-    const externalFact = publicStoredTrendFact(t.trendFact);
     return {
       id: t.id,
       communityId: t.communityId,
@@ -143,17 +137,6 @@ export class SocialRuntime {
         : this.validSource(t.source)
           ? 'public-broadcast'
           : 'historical',
-      ...(externalFact
-        ? {
-            externalFact,
-            externalFactStatus: isCurrentStoredTrendFact(externalFact, this.s.now())
-              ? externalFact.evidenceKind === 'synthetic'
-                ? 'synthetic'
-                : 'observed'
-              : 'expired',
-            reactionKind: 'fictional-personal-reaction',
-          }
-        : {}),
       bookmarked: this.data().preferences.bookmarks.includes(t.id),
       comments: (t.comments || []).map((c) => ({
         ...c,
@@ -284,7 +267,8 @@ export class SocialRuntime {
       c.deleted = true;
       c.text = '삭제된 댓글입니다.';
     });
-    if (this.s.communityActivity.active?.social) this.s.communityActivity.interrupt();
+    if ((this.s.backgroundScheduler || this.s.communityActivity)?.active?.social)
+      (this.s.backgroundScheduler || this.s.communityActivity).interrupt();
     this.s.publish();
     return this.detail(id);
   }
@@ -344,7 +328,8 @@ export class SocialRuntime {
               this.s.log('삭제한 게시글의 첨부 정리를 완료하지 못했습니다.');
             }
     }
-    if (this.s.communityActivity.active?.social) this.s.communityActivity.interrupt();
+    if ((this.s.backgroundScheduler || this.s.communityActivity)?.active?.social)
+      (this.s.backgroundScheduler || this.s.communityActivity).interrupt();
   }
   startLive() {
     if (this.data())
@@ -359,12 +344,6 @@ export class SocialRuntime {
       out = [];
     if (d.threads.length >= 2000 || d.receipts.length >= 8000 || d.tombstones.length >= 4000)
       return out;
-    // Validate each stored observation once in this sweep, using the caller's clock.
-    const inactiveFactThreads = new Set(
-      d.threads
-        .filter((t) => t.trendFact !== undefined && !isCurrentStoredTrendFact(t.trendFact, now))
-        .map((t) => t.id),
-    );
     const activeCommunities = communities.filter(
       (c) => !d.preferences.mutedCommunities.includes(c.id),
     );
@@ -437,7 +416,6 @@ export class SocialRuntime {
             (t) =>
               t.communityId === c.id &&
               this.visible(t) &&
-              !inactiveFactThreads.has(t.id) &&
               !d.preferences.mutedTopics.includes(t.topicId) &&
               (t.comments || []).length < 150 &&
               (t.residentId !== r.id ||
@@ -517,7 +495,7 @@ export class SocialRuntime {
           });
       }
     }
-    const attempts = s.communityActivity.data().attempts;
+    const attempts = (s.backgroundScheduler || s.communityActivity).data().attempts;
     return out.filter(
       (t) =>
         !attempts.some(
@@ -544,8 +522,6 @@ export class SocialRuntime {
       thread = input.threadId ? d.threads.find((t) => t.id === input.threadId) : null;
     const original = source ? s.journal.data.entries.find((e) => e.id === source.id) : null;
     const discussing = target.kind === 'social-discuss';
-    const hasStoredFact = thread?.trendFact !== undefined;
-    const externalFact = publicStoredTrendFact(thread?.trendFact);
     const delivered = thread
       ? {
           id: thread.id,
@@ -572,16 +548,15 @@ export class SocialRuntime {
         : null;
     // The provider receives a separate copy; only delivered IDs can authorize a reply.
     const deliveredCommentIds = new Set(delivered?.comments?.map((c) => c.id) || []);
-    const valid = (now) =>
+    const valid = () =>
       !signal.aborted &&
-      !s.communityActivity.closed &&
+      !(s.backgroundScheduler || s.communityActivity)?.closed &&
       s.epoch === operation.epoch &&
       this.enabled() &&
       this.data().profileGeneration === generation &&
       !this.data().preferences.mutedCommunities.includes(c.id) &&
       !this.data().preferences.mutedTopics.includes(topic.id) &&
       (!source || this.validSource(source)) &&
-      (!hasStoredFact || isCurrentStoredTrendFact(externalFact, now ?? s.now())) &&
       (!thread ||
         this.data().threads.some(
           (t) => t.id === thread.id && socialContentHash(t) === input.threadHash && this.visible(t),
@@ -634,14 +609,12 @@ export class SocialRuntime {
         community: { name: c.name, norms: c.norms },
         topic,
         delivered,
-        ...(externalFact ? { externalFact } : {}),
         recentPosts: !thread
           ? d.threads
               .filter(
                 (t) =>
                   this.visible(t) &&
                   t.kind === 'daily' &&
-                  t.trendFact === undefined &&
                   s.now() - t.at < 86400000,
               )
               .slice(-12)
@@ -649,7 +622,6 @@ export class SocialRuntime {
           : [],
         instruction:
           instruction +
-          (externalFact ? ' ' + STORED_TREND_INSTRUCTION : '') +
           (!birth && !thread
             ? ' 최근 글과 같은 사건·질문·결론을 표현만 바꿔 반복하지 않는다. 다른 관심사나 구체적인 소재를 선택하고 차이가 없으면 침묵한다.'
             : '') +
@@ -874,8 +846,6 @@ export class SocialRuntime {
       s.busy ||
       s.autonomy?.waiting ||
       s.autonomy?.pending ||
-      s.autonomy?.firstTutorialPending ||
-      !s.tutorialReady?.() ||
       !s.settings.personas.some((p) => !p.system && s.audience.data.members[p.id]?.sessions > 0) ||
       s.now() - this.world.data.autonomy.lastArrivalAt < 300000
     )

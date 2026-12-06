@@ -67,21 +67,3 @@ test('negotiation counteroffers, refusal, agreed execution and wallet capacity a
   const refusal=e.quote({targets:['momo'],kind:'custom',text:'부탁',settings,audience:a,sessionId:'session'});for(let n=0;n<3;n++)e.bid(refusal,1);assert.equal(e.data.quotes.find(q=>q.id===refusal).status,'declined');
   advance(86400000);const full=e.quote({targets:['gg'],kind:'cheer',text:'응원',settings,audience:a,sessionId:'session'});e.bid(full,100);assert.throws(()=>e.reserveContract(full,randomUUID(),'session'),/지갑/);
 });
-test('profile and relationship unlocks update without charging again',t=>{
-  const s=new Studio({settings,provider:{status:()=>({configured:true})}});t.after(()=>s.close());s.start();const r=s.special.unlock({kind:'profile',personaId:'momo',requestId:randomUUID()});assert.equal(r.result.kind,'profile');assert.equal(s.economy.data.balance,170);
-  s.audience.data.members.momo.recognized++;const again=s.special.unlock({kind:'profile',personaId:'momo',requestId:randomUUID()});assert.equal(again.cached,true);assert.equal(again.result.recognized,1);assert.equal(s.economy.data.balance,170);
-});
-test('model failure or session cancellation refunds special-feature holds',async t=>{
-  let finish;const provider={status:()=>({configured:true}),react:()=>new Promise(r=>finish=r)};
-  const s=new Studio({settings,provider});t.after(()=>s.close());s.start();const id=randomUUID();const job=s.special.generate({kind:'interview',personaId:'momo',question:'어떤 방송이 좋아요?',requestId:id});assert.equal(s.economy.data.balance,160);
-  s.stop();finish({observation:{messages:[{personaId:'momo',text:'편한 방송',kind:'chat',spoiler:false}]}});await assert.rejects(job);assert.equal(s.economy.data.balance,200);assert.equal(s.economy.data.purchases[0].status,'failed');
-});
-
-test('private preference interviews persist for their owner without entering public chat context',async t=>{
-  const requests=[];const provider={status:()=>({configured:true}),react:async args=>{requests.push(args);return {observation:{messages:[{personaId:'momo',text:'실수를 오래 놀리지 않는 편안한 방송이 좋아요.',kind:'chat',spoiler:false}]}};}};
-  const s=new Studio({settings,provider});t.after(()=>s.close());s.start();s.economy.data.balance=200;
-  await s.special.generate({kind:'interview',personaId:'momo',question:'어떤 방송을 좋아해요?',requestId:randomUUID()});
-  await s.special.generate({kind:'interview',personaId:'momo',question:'그 취향은 지금도 같아요?',requestId:randomUUID()});
-  assert.equal(requests[1].audience.members[0].privateInterviews.length,1);assert.equal(requests[1].audience.members.length,1);assert.equal(s.messages.length,0);assert.equal(s.profile,undefined);
-  const report=s.special.profile('momo');assert.equal(report.preferences.length,2);assert.match(report.preferences[0].answers[0],/편안한/);assert.equal(s.audience.data.members.momo.privateInterviews,undefined);assert.equal(s.special.profile('gg').preferences.length,0);
-});

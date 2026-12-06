@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { defaultSpeechRetention } from '../shared/speech-retention.js';
 
-export const SPEECH_RAW_RETENTION_MS = 24 * 60 * 60 * 1000;
+export const SPEECH_RAW_RETENTION_MS = defaultSpeechRetention().retentionHours * 60 * 60 * 1000;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const filename = /^(\d{8})-(\d{12})-(\d{8})\.pcm$/;
 const number = (value) => Number.isSafeInteger(value) && value >= 0;

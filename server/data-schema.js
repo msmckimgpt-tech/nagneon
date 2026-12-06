@@ -5,10 +5,8 @@ import {
   SpeechStyleBoundary,
   SpeechStyleOverlay,
 } from './viewer-speech-adaptation.js';
-import { normalizeLore } from './community-lore.js';
 import { ArrivalClipReading } from './arrival-clip-memory.js';
 import { ClipMediaReading } from './clip-media-context.js';
-import { GalleryPost } from './community.js';
 import { ActivityReads, CommunityActivityData } from './community-activity-state.js';
 const number = z.number().finite().nonnegative(),
   time = number.max(8.64e15),
@@ -55,20 +53,8 @@ export const AudienceData = obj({
       arrivalClip: ArrivalClipReading.optional(),
     }),
   ),
-  lore: z
-    .array(
-      obj({
-        id: z
-          .string()
-          .regex(/^[a-zA-Z0-9_-]{1,64}$/)
-          .optional(),
-        text,
-        createdAt: time.optional(),
-        expiresAt: time.nullable().optional(),
-      }),
-    )
-    .transform(normalizeLore),
-  posts: z.array(GalleryPost),
+  lore: z.array(z.unknown()).default([]),
+  posts: z.array(z.unknown()).default([]),
 });
 const purchase = obj({
   id,
@@ -243,22 +229,3 @@ export const ClipsData = z
       }
     }
   });
-export const EpisodesData = z.array(
-  obj({
-    id: z.string().uuid(),
-    episodeId: id,
-    title: text,
-    premise: text,
-    cast: z.array(obj({ id, name: text })),
-    sessionId: id,
-    sessionStartedAt: time,
-    startedAt: time,
-    endedAt: time,
-    stage: z.number().int().min(-1),
-    stageTitle: text,
-    totalStages: number.int(),
-    messages: z.array(message),
-    choices: z.array(obj({ stage: number.int(), text, at: time })),
-    status: z.enum(['completed', 'interrupted']),
-  }),
-);

@@ -32,11 +32,8 @@ test('arrival scheduler works without screen, speech or additional model calls',
   studio.start();now+=10000;studio.pump();assert.equal(studio.calls,0);assert.equal(a.data.members.gg.sessions,1);assert.ok(studio.events.some(e=>e.text.includes('각보는고양이 첫 방문')));
   studio.stop();now+=10000;studio.pump();assert.equal(a.data.members.pop.sessions,0);
 });
-test('ban and unban preserve waiting status and non-attendees cannot publish a recap',async t=>{
-  let now=100000;const a=new Audience(undefined,()=>{},()=>.1);let received;
-  const provider={status:()=>({configured:true}),react:async args=>{received=args;return {observation:{game:'Just Chatting',scene:'ended',confidence:1,excitement:0,messages:[{personaId:'gg',text:'내가 본 방송',kind:'chat',spoiler:false},{personaId:'momo',text:'다음에 또 봐요',kind:'chat',spoiler:false}]}};}};
-  const studio=new Studio({settings:settings(),now:()=>now,audience:a,provider});t.after(()=>studio.close());studio.start();
+test('ban and unban preserve waiting status',t=>{
+  let now=100000;const a=new Audience(undefined,()=>{},()=>.1);
+  const studio=new Studio({settings:settings(),now:()=>now,audience:a,provider:{status:()=>({configured:true})}});t.after(()=>studio.close());studio.start();
   studio.moderate('ban','gg');studio.moderate('unban','gg');assert.equal(a.presence.gg,'waiting');assert.equal(a.data.members.gg.sessions,0);
-  studio.addMessage('streamer','안녕하세요','streamer');studio.stop();studio.ai.update({features:{summary:true}});await studio.reflect();
-  assert.ok(!received.settings.personas.some(p=>p.id==='gg'));assert.deepEqual(a.data.posts.map(p=>p.personaId),['momo']);
 });

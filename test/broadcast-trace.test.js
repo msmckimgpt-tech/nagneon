@@ -499,7 +499,7 @@ test('HTTP flow export is authenticated, uncached and read-only across shutdown 
   await service.close();
   const shutdown = trace.snapshot().events.filter((e) => e.operation === 'shutdown');
   assert.ok(shutdown.some((e) => e.component === 'service' && e.phase === 'completed'));
-  for (const component of ['requests', 'studio', 'speech', 'sound', 'http'])
+  for (const component of ['requests', 'studio', 'speech', 'system-audio', 'http'])
     assert.ok(
       shutdown.some(
         (e) => e.component === component && e.phase === 'completed' && e.durationMs >= 0,

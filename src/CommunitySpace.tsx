@@ -54,35 +54,38 @@ export function CommunitySpace({
   state: State;
   onError: (s: string) => void;
   children: ReactNode;
-  section: 'broadcast' | 'outside';
-  setSection: (section: 'broadcast' | 'outside') => void;
+  section: 'outside' | 'clips';
+  setSection: (section: 'outside' | 'clips') => void;
 }) {
   const navigation = useReadingPosition(section);
   return (
     <div ref={navigation.ref} className="community-reading-space">
-      <nav className="community-sections" aria-label="방송 밖 이야기 구획">
+      <nav className="community-sections" aria-label="에고서치 구획">
         <button
-          aria-label="방송 커뮤니티"
-          aria-pressed={section === 'broadcast'}
-          onClick={() => navigation.move(() => setSection('broadcast'), true)}
-        >
-          방송 커뮤니티
-        </button>
-        <button
-          aria-label="바깥 커뮤니티"
+          aria-label="바깥 반응"
           aria-pressed={section === 'outside'}
           onClick={() => navigation.move(() => setSection('outside'), true)}
         >
-          바깥 커뮤니티{' '}
+          바깥 반응{' '}
           <span className="social-count" aria-label="저장된 게시글 수">
             {state.social?.threads ?? 0}
           </span>
         </button>
+        <button
+          aria-label="핫클립"
+          aria-pressed={section === 'clips'}
+          onClick={() => navigation.move(() => setSection('clips'), true)}
+        >
+          핫클립{' '}
+          <span className="social-count" aria-label="저장된 핫클립 수">
+            {state.clips.length}
+          </span>
+        </button>
       </nav>
-      <div hidden={section !== 'broadcast'}>{children}</div>
       <div hidden={section !== 'outside'}>
         <OutsideCommunity state={state} active={section === 'outside'} onError={onError} />
       </div>
+      <div hidden={section !== 'clips'}>{children}</div>
     </div>
   );
 }
@@ -211,8 +214,8 @@ function OutsideCommunity({
     <section className="panel outside-community" aria-label="바깥 커뮤니티">
       <div className="panel-heading">
         <div>
-          <h2>바깥 커뮤니티</h2>
-          <p className="muted">관객과 일반 주민이 각자의 관심사로 나누는 이야기</p>
+          <h2>에고서치 · 바깥 커뮤니티</h2>
+          <p className="muted">내 방송에 대한 바깥 커뮤니티의 반응과 주민들의 일상 이야기를 검색합니다</p>
         </div>
         <button className="secondary" disabled={loading} onClick={() => setRefresh((v) => v + 1)}>
           새로고침

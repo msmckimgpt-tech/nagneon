@@ -29,7 +29,7 @@ function fixture(t,words,{disk=false}={}){
   const provider={status:()=>({configured:true,label:'synthetic-stub'}),react:async()=>{calls++;return {observation:structuredClone(output),usage:{total_tokens:0}};}};
   const studio=new Studio({settings,provider,world,audience,economy,clips,now:()=>at,random:()=>.5,persist:d=>world.part('settings',d)});
   clearInterval(studio.timer);
-  t.after(async()=>{try{await studio.close();await studio.culture.close();await studio.clipPerception.close();}finally{files?.remove();}});
+  t.after(async()=>{try{await studio.close();}finally{files?.remove();}});
   studio.start();at=T+30000;
   return {studio,clips,world,folder,files,get calls(){return calls;},get clipSaves(){return clipSaves;},setTime(value){at=value;},async react(observation){at=Math.max(at,studio.lastRequest+2000);output=Observation.parse(observation);const before=structuredClone(output);const result=await studio.react({speech:'합성 방송 장면입니다'});assert.equal(result.ok,true);assert.deepEqual(output,before);return result;}};
 }

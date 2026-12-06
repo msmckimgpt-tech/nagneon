@@ -36,7 +36,6 @@ export function RuntimeDownloads({
       label: '마이크 준비',
       ids: ['audio', 'microphone', ...(state.settings.speechDevice === 'gpu' ? ['gpu'] : [])],
     },
-    { feature: 'sound', label: '시스템 소리 준비', ids: ['audio', 'sound'] },
     { feature: 'clips', label: '클립 저장 준비', ids: ['audio'] },
   ];
   return (

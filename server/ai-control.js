@@ -272,8 +272,6 @@ export class AiControl {
       !ctx.social?.enabled
     )
       return '기존 설정에서 커뮤니티 자동 활동을 껐습니다.';
-    if (id === 'culture' && ctx.settings?.memesEnabled === false)
-      return '기존 설정에서 문화·밈 사용을 껐습니다.';
     return '';
   }
   allowed(id) {
@@ -538,20 +536,8 @@ export class AiControl {
         ...f,
         enabled: !!this.data.policy.features[f.id],
         reason: this.reason(f.id),
-        ready:
-          f.id === 'culture'
-            ? !!ctx.settings?.cultureDomains?.length
-            : f.id === 'remote-stt'
-              ? !ctx.localSpeech
-              : true,
-        nextAt:
-          f.id === 'community'
-            ? ctx.community?.nextAt || null
-            : f.id === 'culture'
-              ? ctx.culture?.sources?.length
-                ? Math.min(...ctx.culture.sources.map((s) => s.nextAt))
-                : null
-              : null,
+        ready: f.id === 'remote-stt' ? !ctx.localSpeech : true,
+        nextAt: f.id === 'community' ? ctx.community?.nextAt || null : null,
       })),
       usage: {
         today: this.aggregate('today'),

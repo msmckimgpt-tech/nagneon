@@ -36,14 +36,13 @@ test('server close owns a Codex call with an independent caller signal through f
 });
 
 test('server waits for other cleanup even if a worker close throws synchronously',async()=>{
-  const soundFinished=deferred();let soundClosed=false;
-  const provider={status:()=>({configured:true}),react:async()=>{}};
+  const providerFinished=deferred();let providerClosed=false;
+  const provider={status:()=>({configured:true}),react:async()=>{},close:async()=>{providerClosed=true;await providerFinished.promise;}};
   const service=await startServer({port:0,persist:false,localSpeech:false,provider,
-    speechWorker:{close:()=>{throw Error('synthetic speech close failure');}},
-    soundWorker:{close:async()=>{soundClosed=true;await soundFinished.promise;}}});
+    speechWorker:{close:()=>{throw Error('synthetic speech close failure');}}});
   let finished=false;const closing=service.close();const rejection=assert.rejects(closing,error=>error instanceof AggregateError&&error.errors[0].message==='synthetic speech close failure');
-  closing.then(()=>finished=true,()=>finished=true);assert.equal(soundClosed,true);await Promise.resolve();assert.equal(finished,false);
-  soundFinished.resolve();await rejection;assert.equal(service.server.listening,false);
+  closing.then(()=>finished=true,()=>finished=true);assert.equal(providerClosed,true);await Promise.resolve();assert.equal(finished,false);
+  providerFinished.resolve();await rejection;assert.equal(service.server.listening,false);
 });
 
 function appFixture(){
@@ -76,22 +75,22 @@ test('a fast cleanup waits until the native quit event unwinds before retrying',
 });
 
 test('a synchronous OBS disconnect failure does not prevent other shutdown work or hide the pending stage',async()=>{
-  const remaining=deferred(),stages=[];let soundStarted=false;
+  const remaining=deferred(),stages=[];let speechStarted=false;
   const service=await startServer({port:0,persist:false,localSpeech:false,
     provider:{status:()=>({configured:true}),react:async()=>{}},
-    soundWorker:{close:async()=>{soundStarted=true;await remaining.promise;}}});
+    speechWorker:{close:async()=>{speechStarted=true;await remaining.promise;}}});
   service.studio.trace.lifecycle=(component,phase,durationMs)=>stages.push({component,phase,durationMs});
   service.obsInput.disconnect=()=>{throw Error('synthetic OBS disconnect');};
   const closing=service.close();
   const rejection=assert.rejects(closing,error=>error instanceof AggregateError&&error.errors.some(e=>e.message==='synthetic OBS disconnect'));
   await Promise.resolve();
-  assert.equal(soundStarted,true);
+  assert.equal(speechStarted,true);
   assert.ok(stages.some(e=>e.component==='obs'&&e.phase==='failed'));
-  assert.ok(stages.some(e=>e.component==='sound'&&e.phase==='started'));
-  assert.equal(stages.some(e=>e.component==='sound'&&e.phase==='completed'),false);
+  assert.ok(stages.some(e=>e.component==='speech'&&e.phase==='started'));
+  assert.equal(stages.some(e=>e.component==='speech'&&e.phase==='completed'),false);
   remaining.resolve();await rejection;
   assert.equal(service.server.listening,false);
-  assert.ok(stages.some(e=>e.component==='sound'&&e.phase==='completed'&&e.durationMs>=0));
+  assert.ok(stages.some(e=>e.component==='speech'&&e.phase==='completed'&&e.durationMs>=0));
   assert.equal(stages.at(-1).component,'service');assert.equal(stages.at(-1).phase,'failed');
 });
 

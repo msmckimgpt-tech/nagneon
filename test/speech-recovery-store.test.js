@@ -48,6 +48,7 @@ test('raw PCM is durable, idempotent, ordered and reconstructable after store re
   assert.equal((await store.sweep()).length, 3);
   await assert.rejects(stat(interrupted), {code: 'ENOENT'});
   await assert.rejects(store.readRange(sessionId, inputEpoch, 0, 1600), /아직 보존되지|만료/);
+  now = Date.now();
   store = new SpeechRecoveryStore(root, { now: () => now });
   assert.equal(
     (await store.append({ ...first, sequence: 3, startFrame: 3200, data: pcm(3) })).durableThrough,

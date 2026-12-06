@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import type { State } from './types';
-import { AudioStorageSettings } from './AudioStorageSettings';
 import { MicrophoneSettings } from './MicrophoneSettings';
 
 export function NativeAudioSettings({ state, disabled }: { state: State; disabled: boolean }) {
@@ -126,7 +125,6 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
           </p>
         )}
       </fieldset>
-      <AudioStorageSettings running={state.running} />
     </>
   );
 }

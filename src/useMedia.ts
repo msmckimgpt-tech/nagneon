@@ -212,13 +212,13 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     try {
       if (
         stateRef.current?.runtimeComponents &&
-        (options.systemAudio || stateRef.current.settings.clipBufferEnabled)
+        stateRef.current.settings.clipBufferEnabled
       ) {
         setCapturePreparing('source');
         const response = await fetch('/api/runtime/prepare', {
           method: 'POST',
           headers: { 'X-Backseat-Client': 'studio', 'Content-Type': 'application/json' },
-          body: JSON.stringify({ feature: options.systemAudio ? 'sound' : 'clips' }),
+          body: JSON.stringify({ feature: 'clips' }),
           signal: preparation.signal,
         });
         const result = await response.json();

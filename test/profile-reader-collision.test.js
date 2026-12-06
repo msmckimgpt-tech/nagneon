@@ -274,57 +274,16 @@ test('a source metadata write raises the floor only after materializing a valida
   assert.deepEqual((await f.open()).studio.world.data.socialWorld, expected.socialWorld);
 });
 
-test('invalid source metadata and chronology cannot recover a stale world or mutate any persistent file', async (t) => {
+test('invalid mention source rejects validation even with trendFloor', async (t) => {
   const f = await fixture(t),
     original = worldWithFact(f.initialWorld);
-  for (const mutate of [
-    (d) => {
-      d.sourceUrl = 'https://example.invalid/news/123';
-    },
-    (d) => {
-      d.sourceUrl += '#fragment';
-    },
-    (d) => {
-      d.sourceUrl = 'https://secret@store.steampowered.com/news/app/123/view/456';
-    },
-    (d) => {
-      d.publishedAt = 1001;
-    },
-    (d) => {
-      d.expiresAt = 1000;
-    },
-    (d) => {
-      d.metrics[0].scope = 'topic';
-    },
-    (d) => {
-      d.metrics[0].observedAt = 1001;
-    },
-    (d) => {
-      d.newUnknownField = 'must not be silently removed';
-    },
-    (d) => {
-      d.observedAt = 1101;
-      d.expiresAt = 2000;
-    },
-  ]) {
-    const invalid = structuredClone(original);
-    mutate(invalid.socialWorld.threads[0].trendFact);
-    write(f.dir, 'world', invalid);
-    write(f.dir, 'clips', []);
-    write(f.dir, 'profile-format', trendFloor);
-    writeFileSync(join(f.dir, 'world.json.bak.1'), JSON.stringify(f.initialWorld));
-    const before = inventory(f.dir);
-    await assert.rejects(startServer(f.options));
-    assert.deepEqual(inventory(f.dir), before);
-    assert.equal(existsSync(join(f.dir, '.nagneon-writer')), false);
-  }
   const mention = structuredClone(original);
   mention.socialWorld.threads[0].kind = 'mention';
   mention.socialWorld.threads[0].source = {
     id: randomUUID(),
     hash: 'a'.repeat(64),
     at: 1000,
-    witnessId: 'synthetic_author',
+    witnessId: 'wrong_author',
   };
   assert.equal(WorldData.safeParse(mention).success, false);
 });

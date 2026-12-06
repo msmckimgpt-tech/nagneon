@@ -18,4 +18,4 @@ export const SpeechRetentionConfig = z
   })
   .strict();
 
-export const defaultSpeechRetention = () => ({ retentionHours: 24, maxBytes: 2 * 1024 ** 3 });
+export const defaultSpeechRetention = () => ({ retentionHours: 1, maxBytes: 256 * 1024 ** 2 });

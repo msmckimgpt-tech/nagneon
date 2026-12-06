@@ -41,42 +41,22 @@ export function SoundPanel({
         <meter min={0} max={1} value={level} aria-label="시스템 출력 음량" />
       </div>
       <small>
-        Windows 출력 전체 · 마이크와 별도 · {remote ? 'ChatGPT 구독 음성' : '로컬 분석'}
+        Windows 출력 전체 · 마이크와 별도 · {remote ? 'ChatGPT 구독 음성 (저부하)' : '구독 음성 필요'}
       </small>
       {problem && <p role="alert">{problem} 공유할 화면을 다시 선택해 연결해주세요.</p>}
-      {recent ? (
+      {recent?.systemSpeech ? (
         <>
-          {!remote && (
-            <p>
-              {recent.silent
-                ? '지금은 조용해요'
-                : recent.classes.length
-                  ? recent.classes
-                      .slice(0, 4)
-                      .map((c) => names[c.label] || c.label)
-                      .join(' · ') + ' 소리로 추정'
-                  : '소리 종류를 구분하지 못했어요'}
-            </p>
-          )}
-          {recent.systemSpeech && (
-            <p>
-              <b>출력 소리 속 발언</b> “{recent.systemSpeech}”
-            </p>
-          )}
+          <p>
+            <b>출력 소리 속 발언</b> “{recent.systemSpeech}”
+          </p>
           <small>인식한 발언은 스트리머의 말과 구분해 관객에게 전달합니다.</small>
         </>
       ) : (
-        <p>
-          {remote
-            ? '인식한 발언이 들어오면 여기에 표시합니다.'
-            : '소리를 모으는 중입니다. 방송 중 약 4초씩 분석합니다.'}
-        </p>
+        <p>인식한 발언이 들어오면 여기에 표시합니다.</p>
       )}
-      {remote && (
-        <small>
-          다른 앱의 발언도 포함됩니다. 효과음 종류는 이 연결에서 별도로 판정하지 않습니다.
-        </small>
-      )}
+      <small>
+        다른 앱의 발언도 포함됩니다. 로컬 ONNX 분석 대신 원격 구독 연결로 CPU/GPU 점유를 줄였습니다.
+      </small>
     </div>
   );
 }

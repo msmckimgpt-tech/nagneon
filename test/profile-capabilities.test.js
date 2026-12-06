@@ -202,16 +202,19 @@ test('a gallery-only upgrade materializes an empty clip primary and survives res
   const f = await service(t),
     s = f.studio;
   assert.equal(existsSync(join(f.dir, 'clips.json')), false);
-  const post = s.community.post({ title: '오늘 방송', text: '함께 본 이야기' });
+  const postId = crypto.randomUUID();
+  s.world.change((world) => {
+    world.audience.posts.push({ id: postId, name: '방장', title: '오늘 방송', text: '함께 본 이야기', time: 1000, kind: 'ai', comments: [], votes: [] });
+  });
   s.world.change(
-    (world) => (world.audience.posts.find((p) => p.id === post.id).activityReads = reads(151)),
+    (world) => (world.audience.posts.find((p) => p.id === postId).activityReads = reads(151)),
   );
   assert.deepEqual(json(f.dir, 'clips'), []);
   assert.deepEqual(readProfileFormat(f.dir), UNLIMITED_READERS_FORMAT);
   await f.close();
   const restarted = await service(t, f.dir);
   assert.deepEqual(
-    restarted.studio.audience.data.posts.find((p) => p.id === post.id).activityReads,
+    restarted.studio.audience.data.posts.find((p) => p.id === postId).activityReads,
     reads(151),
   );
   assert.deepEqual(restarted.studio.clips.data, []);
@@ -220,7 +223,10 @@ test('a gallery-only upgrade materializes an empty clip primary and survives res
 test('failure to materialize the clip primary blocks a gallery upgrade before the marker or world can change', async (t) => {
   const f = await service(t),
     s = f.studio;
-  const post = s.community.post({ title: '오늘 방송', text: '함께 본 이야기' });
+  const postId = crypto.randomUUID();
+  s.world.change((world) => {
+    world.audience.posts.push({ id: postId, name: '방장', title: '오늘 방송', text: '함께 본 이야기', time: 1000, kind: 'ai', comments: [], votes: [] });
+  });
   const before = bytes(f.dir, 'world'),
     memory = structuredClone(s.world.data);
   failSave(join(f.dir, 'clips.json'), 'empty clip write failed', () =>
@@ -228,7 +234,7 @@ test('failure to materialize the clip primary blocks a gallery upgrade before th
       () =>
         s.world.change(
           (world) =>
-            (world.audience.posts.find((p) => p.id === post.id).activityReads = reads(151)),
+            (world.audience.posts.find((p) => p.id === postId).activityReads = reads(151)),
         ),
       /empty clip write failed/,
     ),
@@ -237,41 +243,6 @@ test('failure to materialize the clip primary blocks a gallery upgrade before th
   assert.deepEqual(s.world.data, memory);
   assert.deepEqual(readProfileFormat(f.dir), WORLD_PROFILE_FORMAT);
   assert.equal(existsSync(join(f.dir, 'clips.json')), false);
-});
-
-test('a failed gallery transaction preserves its comments, votes, bookmarks and world while keeping the raised floor', async (t) => {
-  const f = await service(t),
-    s = f.studio;
-  const post = s.community.post({ title: '오늘 방송', text: '함께 본 이야기' });
-  s.world.change(
-    (world) => (world.audience.posts.find((p) => p.id === post.id).activityReads = reads(150)),
-  );
-  const before = bytes(f.dir, 'world'),
-    memory = structuredClone(s.audience.data);
-  failSave(join(f.dir, 'world.json'), 'gallery write failed', () =>
-    assert.throws(
-      () =>
-        s.community.addComments(
-          post.id,
-          [{ text: '나도 읽었다', name: '관객', personaId: ids[150], kind: 'ai', parentId: null }],
-          undefined,
-          [{ personaId: ids[150], recommended: true }],
-          reads(151).at(-1),
-        ),
-      /gallery write failed/,
-    ),
-  );
-  assert.equal(bytes(f.dir, 'world'), before);
-  assert.deepEqual(s.audience.data, memory);
-  assert.deepEqual(readProfileFormat(f.dir), UNLIMITED_READERS_FORMAT);
-  assert.deepEqual(json(f.dir, 'clips'), []);
-  await f.close();
-  const restarted = await service(t, f.dir),
-    restored = restarted.studio.audience.data.posts.find((p) => p.id === post.id);
-  assert.equal(restored.activityReads.length, 150);
-  assert.deepEqual(restored.comments, []);
-  assert.deepEqual(restored.votes, []);
-  assert.deepEqual(readProfileFormat(f.dir), UNLIMITED_READERS_FORMAT);
 });
 
 test('invalid expanded data cannot raise the marker or alter the primary', async (t) => {

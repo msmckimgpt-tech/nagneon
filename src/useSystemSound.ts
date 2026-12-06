@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SpeechQueue } from './speech-flow';
 import { ContinuousListening } from './continuous-listening';
-type Chunk = { blob: Blob; segmentId: string; startedAt: number; endedAt: number };
 export function useSystemSound(
   stream: MediaStream | null,
   sessionId: string | null,
@@ -24,33 +22,7 @@ export function useSystemSound(
     let disposed = false;
     let listener: ContinuousListening | null = null;
     let subscriptionRetries = 0;
-    let recorder: MediaRecorder | null = null,
-      context: AudioContext | null = null,
-      timer: ReturnType<typeof setTimeout> | undefined,
-      meter: ReturnType<typeof setInterval> | undefined;
-    const mime = 'audio/webm;codecs=opus';
-    const queue = new SpeechQueue<Chunk, unknown>({
-      execute: async (chunk, signal) => {
-        const params = new URLSearchParams({
-          segmentId: chunk.segmentId,
-          startedAt: String(chunk.startedAt),
-          endedAt: String(chunk.endedAt),
-        });
-        const res = await fetch(`/api/sound/${id}?${params}`, {
-          method: 'POST',
-          headers: { 'Content-Type': mime, 'X-Backseat-Client': 'studio' },
-          body: chunk.blob,
-          signal,
-        });
-        const value = await res.json();
-        if (!res.ok) throw Error(value.error);
-        return value;
-      },
-      onResult: () => {
-        if (!disposed) setStatus('듣는 중');
-      },
-      onError: (e) => fail(e),
-    });
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const disconnect = () => {
       void fetch(`/api/sound/${id}`, {
         method: 'DELETE',
@@ -63,11 +35,7 @@ export function useSystemSound(
       disposed = true;
       controller.abort();
       listener?.stopCapture();
-      queue.reset();
       clearTimeout(timer);
-      clearInterval(meter);
-      if (recorder?.state === 'recording') recorder.stop();
-      void context?.close();
       disconnect();
     }
     function fail(e: unknown) {
@@ -164,53 +132,7 @@ export function useSystemSound(
         await connectSubscription();
         return;
       }
-      context = new AudioContext();
-      await context.resume();
-      if (disposed) return;
-      const analyser = context.createAnalyser();
-      analyser.fftSize = 512;
-      context.createMediaStreamSource(soundOnly).connect(analyser);
-      const samples = new Float32Array(512);
-      meter = setInterval(() => {
-        analyser.getFloatTimeDomainData(samples);
-        setLevel(
-          Math.min(1, Math.sqrt(samples.reduce((a, b) => a + b * b, 0) / samples.length) * 5),
-        );
-      }, 100);
-      const segment = () => {
-        if (disposed) return;
-        const parts: BlobPart[] = [],
-          startedAt = Date.now();
-        const rec = new MediaRecorder(soundOnly, { mimeType: mime, audioBitsPerSecond: 96000 });
-        recorder = rec;
-        rec.ondataavailable = (e) => {
-          if (e.data.size) parts.push(e.data);
-        };
-        rec.onstop = () => {
-          clearTimeout(timer);
-          if (disposed) return;
-          const endedAt = Date.now();
-          segment();
-          if (!parts.length || endedAt - startedAt > 9000) return;
-          // Sound events expire quickly. Bound latency by replacing older queued
-          // ambience, while the independent microphone queue preserves speech.
-          if (queue.pending.length >= 2) queue.pending.shift();
-          queue.enqueue({
-            blob: new Blob(parts, { type: mime }),
-            startedAt,
-            endedAt,
-            segmentId: crypto.randomUUID(),
-          });
-        };
-        rec.onerror = () =>
-          fail(Error('시스템 소리 녹음을 이어갈 수 없습니다. 다시 연결해주세요.'));
-        rec.start();
-        timer = setTimeout(() => {
-          if (rec.state === 'recording') rec.stop();
-        }, 4000);
-      };
-      segment();
-      setStatus('듣는 중');
+      throw Error('시스템 소리 인지는 구독 음성 연결에서만 사용할 수 있습니다.');
     };
     void start().catch(fail);
     return dispose;

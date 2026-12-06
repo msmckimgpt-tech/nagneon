@@ -14,8 +14,8 @@ const CurrentWorldData=z.object({
     unlocks:z.record(actor,z.object({profile:z.boolean().optional(),relations:z.boolean().optional()})).default({}),
     receipts:z.record(z.string().uuid(),z.object({firstTutorial:z.boolean().optional(),status:z.enum(['pending','completed','failed']),cost:z.number().int().nonnegative(),at:z.number(),source:z.object({path:z.enum(['points','broadcast','clip','community']),key:z.string(),label:z.string(),clipId:z.string().optional()}),personaId:z.string().optional(),error:z.string().optional()})).default({}),
     broadcastSeconds:z.number().nonnegative().default(0),lastArrivalAt:z.number().nonnegative().default(0)
-  })
-}).superRefine((value,ctx)=>{
+  }).passthrough()
+}).passthrough().superRefine((value,ctx)=>{
   for(const [id,member] of Object.entries(value.audience.members)){
     const reading=member.arrivalClip;if(!reading)continue;
     const receipt=value.autonomy.receipts[reading.receiptId];
@@ -59,15 +59,16 @@ export class World {
       d.economy.ledger.push({id:randomUUID(),at:Math.max(Date.now(),d.economy.timeFloor||0),kind:'refund',amount:p.cost,text:p.error});
     }});
   }
-  revealed(id,kind){return !!this.data.autonomy.unlocks[id]?.[kind]||this.snapshot().economy.purchases.some(p=>p.kind===kind&&p.key===`${kind}:${id}`&&p.status==='completed');}
+  revealed(id,kind){return !!this.snapshot().audience.members[id]?.sessions||!!this.data.autonomy.unlocks[id]?.[kind]||this.snapshot().economy.purchases.some(p=>p.kind===kind&&p.key===`${kind}:${id}`&&p.status==='completed');}
   publicSettings(){const settings=this.snapshot().settings;return {...settings,personas:settings.personas.map(p=>{
     const {id,name,color,role,enabled,system}=p;
-    return {id,name,color,role,enabled,system,...(this.revealed(id,'profile')?{personality:p.personality,values:p.values,sociability:p.sociability,expertise:p.expertise}:{}),profileUnlocked:this.revealed(id,'profile')};
+    const met=!!this.snapshot().audience.members[id]?.sessions||this.revealed(id,'profile');
+    return {id,name,color,role,enabled,system,...(met?{personality:p.personality,values:p.values,sociability:p.sociability,expertise:p.expertise}:{}),profileUnlocked:met};
   })};}
-  publicAudience(){const s=this.studio;return {lore:s.audience.data.lore,posts:s.audience.data.posts.map(({activityReads,...post})=>post),presence:s.audience.presence,
+  publicAudience(){const s=this.studio;return {lore:[],posts:[],presence:s.audience.presence,
     members:Object.fromEntries(s.settings.personas.map(p=>{const m=s.audience.data.members[p.id];return [p.id,m?{
       sessions:m.sessions,seconds:m.seconds,joinedAt:m.joinedAt,note:m.note||'',aliases:m.aliases||[],
-      ...(this.revealed(p.id,'profile')?{origin:m.origin,recognized:m.recognized,affinity:m.affinity}:{}),
-      ...(this.revealed(p.id,'relations')?{peers:m.peers}:{})
+      ...(m.sessions||this.revealed(p.id,'profile')?{origin:m.origin,recognized:m.recognized,affinity:m.affinity}:{}),
+      ...(m.sessions||this.revealed(p.id,'relations')?{peers:m.peers}:{})
     }:{sessions:0,seconds:0,note:'',aliases:[]}];}))};}
 }

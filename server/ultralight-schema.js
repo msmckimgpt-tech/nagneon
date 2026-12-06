@@ -1,5 +1,4 @@
 import { Observation } from './schema.js';
-import { cultureAnalysisFormat } from './culture/learning.js';
 import { broadcastChatSchema } from './broadcast-chat.js';
 
 const EMPTY_POSITIVE_MOMENT = {
@@ -252,16 +251,6 @@ function buildSchema(properties) {
  * 채팅·글쓰기 계약에서는 항상 `messages`를 첫 번째 필드로 배치해 분석 어미 전염을 막는다.
  */
 export function selectUltralightContract(args = {}, { local = false } = {}) {
-  if (args.cultureSource) {
-    return {
-      kind: 'culture',
-      name: 'culture_analysis',
-      sceneObserved: false,
-      schema: buildSchema({ cultureAnalysis: cultureAnalysisFormat }),
-      normalize: (raw) => normalizeObservation(raw, false),
-    };
-  }
-
   const specialKind = args.special?.kind;
 
   if (specialKind === 'audience-arrival' || specialKind === 'social-birth') {
