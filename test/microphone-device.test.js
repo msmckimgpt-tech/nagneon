@@ -21,7 +21,7 @@ function stream(id = 'usb-headset') {
   };
   return { track, getTracks: () => [track], getAudioTracks: () => [track] };
 }
-test('microphone uses exact saved input; mismatch cannot silently become a different microphone', async () => {
+test('microphone uses exact saved input first, then falls back by matching label and default input', async () => {
   const value = stream();
   let constraint;
   const mediaDevices = {
@@ -32,17 +32,45 @@ test('microphone uses exact saved input; mismatch cannot silently become a diffe
     enumerateDevices: async () => [],
   };
   const signal = new AbortController().signal;
-  const result = await acquireMicrophone({ deviceId: 'usb-headset', signal, mediaDevices });
+  const result = await acquireMicrophone({ deviceId: 'usb-headset', label: 'Test headset', signal, mediaDevices });
   assert.deepEqual(constraint.audio.deviceId, { exact: 'usb-headset' });
   assert.equal(result.choice.deviceId, 'usb-headset');
-  const wrong = stream('other-mic');
-  mediaDevices.getUserMedia = async () => wrong;
-  await assert.rejects(acquireMicrophone({ deviceId: 'usb-headset', signal, mediaDevices }), {
-    name: 'NotFoundError',
+
+  const rematched = stream('usb-headset-port2');
+  const calls = [];
+  mediaDevices.getUserMedia = async (options) => {
+    calls.push(options.audio.deviceId);
+    if (options.audio.deviceId?.exact === 'usb-headset') throw new DOMException('gone', 'OverconstrainedError');
+    if (options.audio.deviceId?.exact === 'usb-headset-port2') return rematched;
+    throw new Error('Unexpected fallback');
+  };
+  mediaDevices.enumerateDevices = async () => [
+    { kind: 'audioinput', deviceId: 'usb-headset-port2', groupId: 'usb2', label: 'Test headset' },
+  ];
+  const labelResult = await acquireMicrophone({
+    deviceId: 'usb-headset',
+    label: 'Test headset',
+    signal,
+    mediaDevices,
   });
-  assert.equal(wrong.track.stops, 1);
+  assert.equal(labelResult.choice.deviceId, 'usb-headset-port2');
+  assert.deepEqual(calls, [{ exact: 'usb-headset' }, { exact: 'usb-headset-port2' }]);
+
+  const fallbackDefault = stream('builtin-mic');
+  mediaDevices.getUserMedia = async (options) => {
+    if (options.audio.deviceId) throw new DOMException('gone', 'NotFoundError');
+    return fallbackDefault;
+  };
+  mediaDevices.enumerateDevices = async () => [];
+  const defaultResult = await acquireMicrophone({
+    deviceId: 'usb-headset',
+    label: 'Missing headset',
+    signal,
+    mediaDevices,
+  });
+  assert.equal(defaultResult.choice.deviceId, 'builtin-mic');
 });
-test('first start resolves a moving default alias to a concrete device; ambiguous input stops', async () => {
+test('first start resolves default alias to a concrete device when unique, or keeps default gracefully', async () => {
   const signal = new AbortController().signal;
   const mediaDevices = {
     getUserMedia: async () => stream('default'),
@@ -55,13 +83,12 @@ test('first start resolves a moving default alias to a concrete device; ambiguou
     (await acquireMicrophone({ deviceId: '', signal, mediaDevices })).choice.deviceId,
     'usb-headset',
   );
-  const lost = stream('default');
-  mediaDevices.getUserMedia = async () => lost;
+  const directDefault = stream('default');
+  mediaDevices.getUserMedia = async () => directDefault;
   mediaDevices.enumerateDevices = async () => [];
-  await assert.rejects(acquireMicrophone({ deviceId: '', signal, mediaDevices }), {
-    name: 'NotFoundError',
-  });
-  assert.equal(lost.track.stops, 1);
+  const resolved = await acquireMicrophone({ deviceId: '', signal, mediaDevices });
+  assert.equal(resolved.choice.deviceId, 'default');
+  assert.equal(directDefault.track.stops, 0);
 });
 test('stop and timeout settle promptly and release devices that permission UI returns later', async () => {
   for (const timeout of [false, true]) {
@@ -95,17 +122,21 @@ test('automatic retries are bounded across reconnects and user stop cannot react
   assert.equal(retry.fail(true, 40000), false);
   assert.equal(retry.ready(90000), false);
   retry.request();
+  assert.equal(retry.fail(true, 10000), true);
+  assert.equal(retry.failures, 1);
+  retry.resetFailures();
+  assert.equal(retry.failures, 0);
+  assert.equal(retry.ready(10000), true);
+  retry.request();
   retry.stop();
   assert.equal(retry.fail(true), false);
   assert.equal(retry.ready(Date.now() + 100000), false);
-  for (const name of [
-    'NotAllowedError',
-    'NotFoundError',
-    'OverconstrainedError',
-    'SecurityError',
-    'TimeoutError',
-  ]) {
+  for (const name of ['NotAllowedError', 'SecurityError', 'TimeoutError', 'AbortError']) {
     retry.request();
     assert.equal(retry.fail(microphoneFailure(new DOMException('test', name)).retryable), false);
+  }
+  for (const name of ['NotFoundError', 'OverconstrainedError']) {
+    retry.request();
+    assert.equal(retry.fail(microphoneFailure(new DOMException('test', name)).retryable), true);
   }
 });

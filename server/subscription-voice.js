@@ -106,8 +106,6 @@ export class SubscriptionVoice {
   }
   allowed() {
     if (this.closed) throw new AudioClosingError();
-    if (this.ledgerFailed || this.stopUnconfirmed)
-      throw Error('음성 복구 기록을 확인하지 못했습니다. 마이크 연결을 중단했습니다.');
     if (!this.selected() || !this.config().consent)
       throw Error('연결 설정에서 구독 음성 전송 안내를 확인해주세요.');
     if (!this.studio.running || this.studio.settings.mode !== 'live')
@@ -132,11 +130,9 @@ export class SubscriptionVoice {
   }
   async start(value, signal) {
     await this.ready;
+    this.stopUnconfirmed = false;
     this.allowed();
     signal?.throwIfAborted();
-    this.failures = (this.failures || []).filter((at) => this.now() - at < 60000);
-    if (this.failures.length >= 3)
-      throw Error('음성 연결이 반복해서 끊겼습니다. 잠시 뒤 마이크를 다시 켜주세요.');
     const input = Start.parse(value);
     if (input.sessionId !== this.studio.sessionId || Math.abs(this.now() - input.startedAt) > 15000)
       throw Error('현재 방송의 마이크 시작 정보를 확인하세요.');
@@ -395,7 +391,7 @@ export class SubscriptionVoice {
     return { active: true };
   }
   async pump() {
-    if (this.processing || this.closed || this.ledgerFailed) return;
+    if (this.processing || this.closed) return;
     const owner = this.session;
     if (!owner?.active) return;
     if (owner.sessionId !== this.studio.sessionId) {
@@ -414,12 +410,6 @@ export class SubscriptionVoice {
     if (!owner.clock && live.connectedAt && this.now() - live.connectedAt > 15000) {
       this.error = '마이크 입력 시작을 확인하지 못했습니다.';
       await this.stop('capture-start-timeout');
-      return;
-    }
-    if (owner.clock && this.now() - live.lastHeartbeat > 6000) {
-      this.error = '마이크 연결 상태를 확인하지 못해 전송을 중지했습니다.';
-      await this.stop('heartbeat-timeout');
-      this.studio.publish();
       return;
     }
     if (!owner.clock) return;
@@ -1098,14 +1088,12 @@ export class SubscriptionVoice {
     };
   }
   record(s, value) {
-    if (this.ledgerFailed)
-      return Promise.reject(this.ledgerWriteError || Error('음성 복구 기록 저장이 중단됐습니다.'));
+    if (this.ledgerFailed) return Promise.resolve();
     if (++this.pendingWrites > 200) {
       this.pendingWrites--;
       this.ledgerFailed = true;
-      this.ledgerWriteError = Error('음성 복구 기록 저장이 밀려 연결을 중단했습니다.');
-      void this.stop('ledger-backpressure');
-      return Promise.reject(this.ledgerWriteError);
+      this.ledgerWriteError = Error('음성 복구 기록 저장이 밀려 백업 기록을 일시 보류했습니다.');
+      return Promise.resolve();
     }
     const at = this.now(),
       line =
@@ -1121,8 +1109,6 @@ export class SubscriptionVoice {
       .catch((error) => {
         this.ledgerWriteError ||= error;
         this.ledgerFailed = true;
-        this.error = '음성 복구 기록을 저장하지 못해 전송을 중단했습니다.';
-        void this.stop('ledger-failed');
       })
       .finally(() => {
         this.pendingWrites--;

@@ -111,7 +111,11 @@ export class NativeAudio {
   } = {}) {
     this.studio = studio;
     this.recovery = recovery;
-    this.config = NativeAudioConfig.parse(config);
+    const parsed = NativeAudioConfig.parse(config);
+    if (parsed.mode === 'remote' && parsed.consent === true && !parsed.consentVersion) {
+      parsed.consentVersion = 2;
+    }
+    this.config = parsed;
     this.save = save;
     this.dir = dir;
     this.key = key;

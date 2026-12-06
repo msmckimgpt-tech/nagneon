@@ -48,7 +48,7 @@ export function SettingsDialog({
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const initialFocusRef = useRef<HTMLElement | null>(null);
 
-  const locked = state.running || state.busy;
+  const connectionLocked = state.running || state.busy;
 
   function update<K extends keyof Settings>(field: K, value: Settings[K]) {
     setDraft((prev) => ({ ...prev, [field]: value }));
@@ -88,7 +88,7 @@ export function SettingsDialog({
   }, [initial.personas, draft.managerId]);
 
   async function save() {
-    if (locked || pending) return;
+    if (pending) return;
     setPending(true);
     setError('');
     try {
@@ -104,7 +104,7 @@ export function SettingsDialog({
   }
 
   async function connectKey() {
-    if (locked || pending || !apiKey) return;
+    if (connectionLocked || pending || !apiKey) return;
     setPending(true);
     setError('');
     try {
@@ -129,8 +129,8 @@ export function SettingsDialog({
     tabRefs.current[next]?.focus();
   }
 
-  const describe = locked
-    ? '방송·연습·응답 생성이 끝난 뒤에 설정을 저장할 수 있어요.'
+  const describe = state.running
+    ? '방송 중에도 방송·관객 설정을 바로 반영할 수 있어요. 방송 모드, AI 연결, 저장 위치는 방송 종료 후 변경할 수 있습니다.'
     : '방송실, 관객 분위기, 연결 환경을 간편하게 설정하세요.';
 
   function renderPanel(id: TabId) {
@@ -159,6 +159,7 @@ export function SettingsDialog({
                 방송 모드
                 <select
                   value={draft.mode}
+                  disabled={state.running}
                   onChange={(e) => update('mode', e.target.value as Settings['mode'])}
                 >
                   <option value="rehearsal">리허설</option>
@@ -343,7 +344,7 @@ export function SettingsDialog({
           <>
             <CrowdPresets
               draft={draft}
-              locked={locked}
+              locked={false}
               onChange={(patch) => setDraft((previous) => ({ ...previous, ...patch }))}
             />
             <div className="set-row">
@@ -555,7 +556,7 @@ export function SettingsDialog({
                   <button
                     type="button"
                     className="secondary"
-                    disabled={locked || pending || !apiKey}
+                    disabled={connectionLocked || pending || !apiKey}
                     onClick={() => void connectKey()}
                   >
                     연결
@@ -576,7 +577,7 @@ export function SettingsDialog({
               </label>
             </div>
             <h3>음성 연결 · 저부하 설정</h3>
-            <NativeAudioSettings state={state} disabled={locked} />
+            <NativeAudioSettings state={state} disabled={connectionLocked} />
             <label className="set-field">
               로컬 폴백 음성 인식 장치 (비구독 모드용)
               <select
@@ -610,11 +611,11 @@ export function SettingsDialog({
                 </small>
               </span>
             </label>
-            <StorageSettings locked={locked} />
+            <StorageSettings locked={connectionLocked} />
             <details className="panel-details">
               <summary>진단 · 디버그 프롬프트</summary>
               <DebugPanel
-                locked={locked}
+                locked={connectionLocked}
                 observation={state.observation}
                 onSettingsSaved={onSaved}
               />
@@ -691,7 +692,7 @@ export function SettingsDialog({
         <button type="button" className="secondary" onClick={onClose}>
           취소
         </button>
-        <button type="button" className="primary" disabled={locked || pending} onClick={save}>
+        <button type="button" className="primary" disabled={pending} onClick={save}>
           <Check size={16} /> {pending ? '저장 중…' : '저장하기'}
         </button>
       </footer>

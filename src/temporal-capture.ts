@@ -37,14 +37,14 @@ export function startTemporalCapture(video:HTMLVideoElement,buffer:TemporalFrame
       if(!ctx||!probe)throw Error('연속 화면을 준비하지 못했습니다.');
       lastMediaTime=video.currentTime;
       const capturedAt=now();
-      const scale=Math.min(1,960/Math.max(video.videoWidth,video.videoHeight));
+      const scale=Math.min(1,640/Math.max(video.videoWidth,video.videoHeight));
       full.width=Math.max(1,Math.round(video.videoWidth*scale));full.height=Math.max(1,Math.round(video.videoHeight*scale));
       ctx.drawImage(video,0,0,full.width,full.height);
       probe.drawImage(full,0,0,32,18);const pixels=probe.getImageData(0,0,32,18).data;
       const change=pixelChange(previous,pixels);previous=pixels;
-      let image=await encode(full,.6);
+      let image=await encode(full,.45);
       if(!active())return;
-      if(image.length>VIDEO_FRAME_CHARS){image=await encode(full,.35);if(!active())return;}
+      if(image.length>VIDEO_FRAME_CHARS){image=await encode(full,.3);if(!active())return;}
       if(image.length>VIDEO_FRAME_CHARS){
         // Preserve the captured frame: the live video may advance while encoding.
         reduced??=canvas();reduced.width=Math.max(1,Math.floor(full.width*.65));reduced.height=Math.max(1,Math.floor(full.height*.65));

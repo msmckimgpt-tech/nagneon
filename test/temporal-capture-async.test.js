@@ -53,9 +53,9 @@ test('source and session replacements discard pending encodes without resetting 
 test('oversized fallback resizes the frozen canvas rather than sampling newer video',async()=>{
   const f=fixture();f.advance();
   f.pending[0].resolve('x'.repeat(320001));await flush();
-  assert.equal(f.pending[1].quality,.35);assert.equal(f.pending[1].canvas,f.canvases[0]);
+  assert.equal(f.pending[1].quality,.3);assert.equal(f.pending[1].canvas,f.canvases[0]);
   f.advance();f.pending[1].resolve('x'.repeat(320001));await flush();
-  const reduced=f.canvases[2];assert.equal(reduced.width,624);assert.equal(reduced.height,624);
+  const reduced=f.canvases[2];assert.equal(reduced.width,416);assert.equal(reduced.height,416);
   assert.equal(reduced.draws[0][0],f.canvases[0]);
   assert.equal(f.canvases[0].draws.length,1);
   f.pending[2].resolve(image);await flush();

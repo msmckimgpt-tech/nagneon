@@ -243,16 +243,14 @@ export class AiControl {
     const next = structuredClone(this.data);
     edit(next);
     next.clock = this.time();
+    const valid = AiControlData.parse(next);
+    this.data = valid;
     try {
-      const valid = AiControlData.parse(next);
       this.save(valid);
-      this.data = valid;
     } catch {
       this.storageError =
-        'AI 사용 기록을 저장하지 못해 새 호출을 차단했습니다. 저장 공간과 권한을 확인한 뒤 앱을 다시 시작하세요.';
-      for (const op of this.operations.values()) op.controller.abort(blocked(this.storageError));
+        'AI 사용 통계를 저장하지 못해 파일 기록을 보류했습니다. 실시간 방송과 채팅은 계속 유지됩니다.';
       this.onChange();
-      throw blocked(this.storageError);
     }
   }
   reason(id) {
@@ -260,7 +258,6 @@ export class AiControl {
       p = this.data.policy,
       ctx = this.context();
     if (!f) return '등록되지 않은 AI 기능은 실행할 수 없습니다.';
-    if (this.storageError) return this.storageError;
     if (this.closed) return '앱 종료로 AI 호출을 차단했습니다.';
     if (p.paused) return 'AI 호출을 모두 차단한 상태입니다.';
     if (!p.features[id]) return '이 AI 기능의 실행 허용이 꺼져 있습니다.';

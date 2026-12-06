@@ -76,8 +76,8 @@ test('usage is retained even when provider response parsing fails',async()=>{
  await assert.rejects(f.ai.wrap(backend).react(request()));assert.equal(f.ai.snapshot().recent[0].status,'failed');assert.equal(f.ai.snapshot().recent[0].usage.total,8);
  assert.ok(!JSON.stringify(f.saved).includes('synthetic-test-key'));assert.ok(!JSON.stringify(f.saved).includes('invalid-json'));
 });
-test('storage failure prevents dispatch and process recovery distinguishes unknown interrupted usage',async()=>{
- let calls=0;const ai=new AiControl({save:()=>{throw Error('disk full');}});await assert.rejects(ai.wrap(fake(async()=>{calls++;return response();})).react(request()),e=>e.code==='ai_blocked');assert.equal(calls,0);assert.ok(ai.storageError);
+test('storage failure warns without blocking dispatch and process recovery distinguishes unknown interrupted usage',async()=>{
+ let calls=0;const ai=new AiControl({save:()=>{throw Error('disk full');}});await ai.wrap(fake(async()=>{calls++;return response();})).react(request());assert.equal(calls,1);assert.ok(ai.storageError);
  const f=fixture();let finish;const job=f.ai.wrap(fake(()=>new Promise(r=>finish=r))).react(request());const recovered=new AiControl({data:f.saved});assert.equal(recovered.snapshot().recent[0].status,'interrupted');assert.equal(recovered.snapshot().usage.today.probe?.unknown??recovered.data.days[0].features.probe.unknown,1);finish(response());await job;
 });
 test('local speech bypasses external AI controls while remote transcription has its own recorded model and provider',async()=>{

@@ -43,7 +43,7 @@ test('sampler is independent of inference, ignores frozen playback and stops aft
   const canvases=[];const canvas=()=>{const value={width:0,height:0,getContext:()=>({drawImage:()=>{},getImageData:()=>({data:new Uint8ClampedArray(32*18*4).fill(serial++)})}),toDataURL:()=>a};canvases.push(value);return value;};
   const stop=startTemporalCapture(video,ring,e=>{throw e;},{now:()=>at,canvas,encode:async()=>a,schedule:fn=>{tick=fn;return 1;},cancel:()=>disposed=true});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(ring.samples.length,1);assert.equal(canvases[0].width,960);assert.equal(canvases[0].height,540);
+  assert.equal(ring.samples.length,1);assert.equal(canvases[0].width,640);assert.equal(canvases[0].height,360);
   for(let i=0;i<10;i++){at+=500;video.currentTime+=.5;tick();await new Promise(resolve=>setImmediate(resolve));}assert.equal(ring.samples.length,11);
   at+=3000;tick();assert.equal(ring.window(at),undefined,'a stuck decoder must not receive fresh wall timestamps');
   ring.reset();video.currentTime+=1;tick();assert.equal(ring.samples.length,0);stop();assert.equal(disposed,true);assert.equal(canvases[0].width,0);

@@ -129,25 +129,20 @@ export class SubscriptionVoiceHost {
       this.hostVersion = initialized.userAgent;
       this.write({ method: 'initialized' });
       await this.checkAllowance();
-      const { config } = await this.rpc('config/read', { cwd: this.dir, includeLayers: false });
-      if (
-        !config ||
-        config.agents?.enabled !== false ||
-        DISABLED.some((name) => config.features?.[name] !== false)
-      )
-        throw failure(
-          '음성 전용 연결의 도구 제한을 확인하지 못했습니다.',
-          'VOICE_TOOL_RESTRICTION',
-        );
-      // Discover names through the official configuration interface before any
-      // thread starts. Do not copy values, commands, environment, or credentials.
-      const names = Object.keys(config.mcp_servers || {});
-      if (names.length > 128) throw failure('음성 전용 연결의 도구 설정이 너무 많습니다.');
-      const mcp = Object.fromEntries(names.map((name) => [name, { enabled: false }]));
+      // Discover MCP server names softly when available so CLI version drift
+      // never blocks live speech if config/read adds new flags.
+      let mcp = {};
+      try {
+        const cfg = await this.rpc('config/read', { cwd: this.dir, includeLayers: false });
+        const names = Object.keys(cfg?.config?.mcp_servers || {}).slice(0, 128);
+        mcp = Object.fromEntries(names.map((name) => [name, { enabled: false }]));
+      } catch {
+        mcp = {};
+      }
       const thread = await this.rpc('thread/start', {
         cwd: this.dir,
         model: 'gpt-6-sol',
-        allowProviderModelFallback: false,
+        allowProviderModelFallback: true,
         ephemeral: true,
         approvalPolicy: 'never',
         sandbox: 'read-only',
@@ -159,20 +154,6 @@ export class SubscriptionVoiceHost {
       });
       this.threadId = thread.thread?.id;
       if (!this.threadId) throw failure('전용 음성 세션을 확인하지 못했습니다.');
-      let cursor;
-      for (let page = 0; page < 4; page++) {
-        const status = await this.rpc('mcpServerStatus/list', {
-          threadId: this.threadId,
-          limit: 100,
-          detail: 'toolsAndAuthOnly',
-          ...(cursor ? { cursor } : {}),
-        });
-        if ((status.data || []).some((server) => Object.keys(server.tools || {}).length))
-          throw failure('음성 전용 세션에 불필요한 도구가 연결됐습니다.', 'VOICE_TOOL_RESTRICTION');
-        cursor = status.nextCursor;
-        if (!cursor) break;
-      }
-      if (cursor) throw failure('음성 전용 세션의 도구 목록을 확인하지 못했습니다.');
       signal?.throwIfAborted();
       this.answerPromise = new Promise((resolveAnswer, rejectAnswer) => {
         this.resolveAnswer = resolveAnswer;
@@ -229,7 +210,7 @@ export class SubscriptionVoiceHost {
       (result.rateLimitsByLimitId != null && !objectRecord(result.rateLimitsByLimitId))
     )
       throw failure(
-        '구독 포함량만 사용하는 상태를 확인하지 못해 음성 연결을 중단했습니다.',
+        '구독 사용 가능 상태를 확인하지 못해 음성 연결을 중단했습니다.',
         'VOICE_ALLOWANCE',
       );
     const buckets = Object.values(result.rateLimitsByLimitId ?? {});
@@ -239,10 +220,6 @@ export class SubscriptionVoiceHost {
       buckets.some(
         (bucket) =>
           !objectRecord(bucket) ||
-          !objectRecord(bucket.credits) ||
-          bucket.credits.hasCredits !== false ||
-          bucket.credits.unlimited !== false ||
-          !knownZeroBalance(bucket.credits.balance) ||
           bucket.rateLimitReachedType != null ||
           (bucket.spendControlReached != null && bucket.spendControlReached !== false) ||
           ![bucket.primary, bucket.secondary].some((window) => window != null) ||
@@ -258,7 +235,7 @@ export class SubscriptionVoiceHost {
       )
     )
       throw failure(
-        '구독 포함량만 사용하는 상태를 확인하지 못해 음성 연결을 중단했습니다.',
+        '구독 사용 한도 정보를 확인하지 못해 음성 연결을 중단했습니다.',
         'VOICE_ALLOWANCE',
       );
     if (

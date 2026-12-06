@@ -397,7 +397,8 @@ export class Studio extends EventEmitter {
     return { rejected, rejectedIds };
   }
   configure(settings) {
-    if (this.running || this.busy) throw new Error('방송·관객 응답을 종료한 뒤 설정을 변경하세요.');
+    if (this.running && settings?.mode && settings.mode !== this.settings.mode)
+      throw new Error('방송 모드(리허설/실제 방송)는 방송을 종료한 뒤 변경하세요.');
     const next = Settings.parse(this.autonomy ? this.autonomy.configure(settings) : settings);
     this.economy.ensureWallets(next.personas);
     this.persist(next);

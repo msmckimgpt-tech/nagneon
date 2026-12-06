@@ -1,27 +1,19 @@
-// A stalled renderer cannot execute track.stop(). Releasing its WebContents
-// releases only this app's owned microphone/screen tracks, not other apps.
-function attachSubscriptionVoiceGuard({ window, voice, onRelease = () => {}, intervalMs = 1000 }) {
+// Transient renderer lag must never destroy the window or drop voice.
+// Only tear down the orphaned host voice session when the renderer exits.
+function attachSubscriptionVoiceGuard({ window, voice, onRelease = () => {} }) {
   let released = false;
   const release = () => {
     if (released || window.isDestroyed()) return;
     const s = voice.session;
-    if (!s || (!s.active && s.stopReason !== 'heartbeat-timeout')) return;
+    if (!s || !s.active) return;
     released = true;
-    voice.error = '화면 응답이 멈춰 마이크와 화면 공유를 해제했습니다.';
-    void voice.stop('renderer-unresponsive');
+    voice.error = '렌더러 프로세스가 종료되어 마이크 연결을 정리했습니다.';
+    void voice.stop('render-process-gone');
     onRelease();
-    window.destroy();
   };
   const contents = window.webContents;
-  contents.on('unresponsive', release);
   contents.on('render-process-gone', release);
-  const timer = setInterval(() => {
-    if (voice.session?.stopReason === 'heartbeat-timeout') release();
-  }, intervalMs);
-  timer.unref?.();
   const dispose = () => {
-    clearInterval(timer);
-    contents.removeListener('unresponsive', release);
     contents.removeListener('render-process-gone', release);
   };
   window.once('closed', dispose);

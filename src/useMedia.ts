@@ -38,6 +38,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
   const [micStatus, setMicStatus] = useState('방송 시작 시 자동 연결');
   const selectedDevice = useRef(state?.microphone?.deviceId || '');
   const micPreparation = useRef<AbortController | null>(null);
+  const micStabilityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const capturePreparation = useRef<AbortController | null>(null),
     [capturePreparing, setCapturePreparing] = useState<CapturePhase | null>(null);
   const recording = useRef(false),
@@ -105,10 +106,26 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     clipRuntimeReady,
   ]);
   useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const syncVisibility = () => {
+      const v = video.current;
+      if (!v || !pictureRef.current || !screenStream.current) return;
+      if (document.hidden) {
+        v.pause();
+      } else {
+        if (v.srcObject !== screenStream.current) v.srcObject = screenStream.current;
+        void v.play().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', syncVisibility);
+    return () => document.removeEventListener('visibilitychange', syncVisibility);
+  }, []);
+  useEffect(() => {
     const v = video.current;
-    if (v && pictureRef.current && screenStream.current && v.srcObject !== screenStream.current) {
-      v.srcObject = screenStream.current;
-      void v.play().catch(() => {});
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (v && pictureRef.current && screenStream.current && !hidden) {
+      if (v.srcObject !== screenStream.current) v.srcObject = screenStream.current;
+      if (v.paused) void v.play().catch(() => {});
     }
   });
   function endFrames() {
@@ -168,6 +185,10 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
   }
   function stopMic(keepRequested = false) {
     if (!keepRequested) micRetry.current.stop();
+    if (micStabilityTimer.current) {
+      clearTimeout(micStabilityTimer.current);
+      micStabilityTimer.current = null;
+    }
     clipUploads.current?.dispose();
     epoch.current++;
     micPreparation.current?.abort();
@@ -235,7 +256,11 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
             await window.backseat.selectSource(sourceId, options.systemAudio);
           if (preparation.signal.aborted) throw new DOMException('화면 연결 취소', 'AbortError');
           return navigator.mediaDevices.getDisplayMedia({
-            video: { frameRate: 15 },
+            video: {
+              width: { ideal: 960, max: 1280 },
+              height: { ideal: 540, max: 720 },
+              frameRate: { ideal: 8, max: 12 },
+            },
             audio: options.systemAudio
               ? ({
                   echoCancellation: false,
@@ -298,7 +323,8 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
       const v = video.current;
       if (v) {
         v.srcObject = options.picture ? stream : null;
-        if (options.picture) void v.play().catch(() => {});
+        const hidden = typeof document !== 'undefined' && document.hidden;
+        if (options.picture && !hidden) void v.play().catch(() => {});
       }
       if (ticket !== captureEpoch.current) return;
       setSharing(options.picture);
@@ -463,6 +489,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
       preparation.signal.throwIfAborted();
       const { stream, choice } = await acquireMicrophone({
         deviceId: selected.deviceId,
+        label: selected.label,
         signal: preparation.signal,
       });
       if (generation !== epoch.current || !stateRef.current?.running) {
@@ -471,7 +498,13 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
       }
       micStream.current = stream;
       connectedDevice.current = choice.deviceId;
-      if (!selected.deviceId) await api('microphone/config', choice);
+      if (
+        choice.deviceId &&
+        !['default', 'communications'].includes(choice.deviceId) &&
+        choice.deviceId !== selected.deviceId
+      ) {
+        void api('microphone/config', choice).catch(() => {});
+      }
       if (generation !== epoch.current || !stateRef.current?.running) return;
       for (const track of stream.getAudioTracks()) {
         track.onended = () => {
@@ -513,10 +546,10 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
           if (stateRef.current?.sessionId === speechSessionId) errorRef.current(message);
         },
         onStorageFailure: () => {
-          if (generation === epoch.current) {
-            stopMic();
-            setMicStatus('원음 보관 확인 필요 · 마이크 중단');
-          }
+          if (generation === epoch.current)
+            errorRef.current(
+              '원음 복구 파일 저장에 일시 오류가 있었지만 실시간 마이크 청취는 계속 유지합니다.',
+            );
         },
         onCaptureFailure: (error) => {
           if (generation === epoch.current)
@@ -530,6 +563,13 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
       listening.current = listener;
       recording.current = true;
       setMic(true);
+      if (micStabilityTimer.current) clearTimeout(micStabilityTimer.current);
+      micStabilityTimer.current = setTimeout(() => {
+        micStabilityTimer.current = null;
+        if (generation === epoch.current && recording.current) {
+          micRetry.current.resetFailures();
+        }
+      }, 15000);
       setMicStatus(
         stream.getAudioTracks()[0].muted
           ? '마이크 신호 중단 · 장치를 확인해주세요'
@@ -732,6 +772,10 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
   useEffect(
     () => () => {
       epoch.current++;
+      if (micStabilityTimer.current) {
+        clearTimeout(micStabilityTimer.current);
+        micStabilityTimer.current = null;
+      }
       micPreparation.current?.abort();
       micPreparation.current = null;
       pendingSpeech.current.clear();
