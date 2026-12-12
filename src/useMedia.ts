@@ -461,7 +461,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     errorRef.current(
       failure.message +
         (retry
-          ? ' 선택한 장치로 다시 연결합니다.'
+          ? ' 선택한 장치로 다시 연결을 시도합니다. 장치를 찾지 못하면 같은 이름의 장치나 기본 마이크를 사용할 수 있습니다.'
           : ' 마이크 재연결 버튼으로 다시 시도할 수 있습니다.'),
     );
   }

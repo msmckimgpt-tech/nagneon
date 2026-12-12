@@ -75,8 +75,9 @@ export function MicrophoneSettings({ state }: { state: State }) {
         </select>
       </label>
       <p className="field-note">
-        선택한 마이크가 사라져도 다른 입력으로 바꾸지 않습니다. 처음 권한을 허용하기 전에는 장치
-        이름이 표시되지 않을 수 있습니다. 설정을 여는 것만으로 녹음을 시작하지 않습니다.
+        선택한 마이크를 찾지 못하면 같은 이름의 장치, 시스템 기본 마이크 순으로 연결을 시도합니다.
+        다른 마이크로 연결되면 새 장치가 저장될 수 있습니다. 권한을 허용하기 전에는 장치 이름이
+        보이지 않을 수 있습니다. 설정을 여는 것만으로 녹음을 시작하지 않습니다.
       </p>
       <button
         className="secondary"
