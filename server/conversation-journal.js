@@ -15,14 +15,47 @@ export const JournalData=z.object({version:z.literal(1),revision:z.number().int(
   if(v.entries.filter(e=>e.pinned).length>PIN_LIMIT)ctx.addIssue({code:'custom',message:'고정한 대화 기억이 너무 많습니다.'});
 });
 export const emptyJournal=()=>({version:1,revision:0,entries:[]});
+// 일반 저장 콜백과 구분한다. 기존 원문을 빌려 검증한 뒤 독립된 확정본을 반환하는 저장소 전용이다.
+export const saveJournalAppend = Symbol('saveJournalAppend');
 // Copy mutable nested records while sharing immutable text at capacity.
-const copyJournal=value=>({...value,entries:value.entries.map(e=>({...e,witnesses:[...e.witnesses],...(e.transcription?{transcription:structuredClone(e.transcription)}:{}),...(e.donation?{donation:{...e.donation}}:{})}))});
+export const copyJournal=value=>({...value,entries:value.entries.map(e=>({...e,witnesses:[...e.witnesses],...(e.transcription?{transcription:structuredClone(e.transcription)}:{}),...(e.donation?{donation:{...e.donation}}:{})}))});
 const normalize=text=>text.normalize('NFKC').toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ');
 // A word like "후원" need not appear in a gift's own message. Only a typed
 // event contributes these search terms; ordinary claims never become receipts.
 const memoryText=e=>e.text+' '+(e.transcription?.correction?.text||'')+(e.donation?` 후원 응원 포인트 ${e.donation.amount}P ${e.donation.amount}포인트 ${e.donation.anonymous?'익명':''}`:'');
 const routine=['기억','이야기','얘기','오늘','어제','전에','그때','우리','내가','네가','너는','나는','무슨','뭐였','알려','말해','말하','말한','말했','내용','각자','서로','맡으려','맡고','어떤','다시','그냥','기준','지금','지난','예전','방금','확인','정확'];
 function terms(text){const set=new Set();for(let word of normalize(text).split(/\s+/)){if(word.length<2||routine.some(prefix=>word.startsWith(prefix)))continue;const suffix=['에게','에서','으로','이라고','라는','은','는','이','가','을','를'].find(s=>word.endsWith(s)&&word.length-s.length>=2);if(suffix)word=word.slice(0,-suffix.length);set.add(word);}return [...set].slice(0,40);}
+
+// 짧은 질문은 includes가 저렴하다. 대조할 부분 문자열이 많을 때만 질문의 두 글자 쌍을
+// 색인한다. 기존 slice(i, i + 2)와 동일하게 UTF-16 코드 단위 두 개를 키로 쓴다.
+function preparePairCounter(patterns) {
+  const checks = patterns.reduce((n, p) => n + (p.pairs?.length ?? 0), 0);
+  if (checks < 48) return null;
+  const key = (s, i) => (s.charCodeAt(i) << 16) | s.charCodeAt(i + 1);
+  const index = new Map();
+  for (const [i, { word, pairs }] of patterns.entries()) {
+    // 완전 일치만 허용하는 단어도 첫 두 글자가 없으면 건너뛸 수 있다.
+    for (const pair of pairs ?? [word]) {
+      const code = key(pair, 0);
+      if (!index.has(code)) index.set(code, { positions: [], seen: 0 });
+      index.get(code).positions.push(i);
+    }
+  }
+  const counts = new Uint32Array(patterns.length);
+  let row = 0;
+  return text => {
+    counts.fill(0);
+    row++;
+    for (let i = 0; i < text.length - 1; i++) {
+      const pair = index.get(key(text, i));
+      if (!pair || pair.seen === row) continue;
+      pair.seen = row;
+      // 원문에서 여러 번 나와도 질문 단어 안의 각 위치에 한 번만 가산한다.
+      for (const position of pair.positions) counts[position]++;
+    }
+    return counts;
+  };
+}
 
 // Exact public quotes and the identities present when they were published.
 // No inferred emotional state, secret interview, or invented recollection enters here.
@@ -33,7 +66,23 @@ export class ConversationJournal {
     const existing=this.data.entries.find(e=>e.id===message.id);
     if(existing){if(existing.text!==message.text||existing.personaId!==message.personaId||existing.sessionId!==sessionId||existing.kind!==message.kind||existing.donation?.amount!==message.donation?.amount||existing.donation?.anonymous!==message.donation?.anonymous)throw new Error('대화 기억 ID의 원문이 다릅니다.');return;}
     const entry=Entry.parse({id:message.id,sessionId,at:message.time,personaId:message.personaId,name:message.name,text:message.text,witnesses:[...new Set(witnesses)],fictional:!!message.fictional,title:title.slice(0,200),pinned:false,...(message.transcription?{transcription:message.transcription}:{}),...(message.kind?{kind:message.kind}:{}),...(message.donation?{donation:message.donation}:{})});
-    this.change(next=>{next.entries.push(entry);while(next.entries.length>JOURNAL_LIMIT){const index=next.entries.findIndex(e=>!e.pinned);next.entries.splice(index,1);}});
+    // 추가 중에는 기존 원문을 읽기만 한다. 교정·고정·삭제는 change의 독립 사본에서 처리한다.
+    const entries = this.data.entries.slice();
+    entries.push(entry);
+    const removed = entries.length > JOURNAL_LIMIT
+      ? entries.splice(entries.findIndex(e => !e.pinned), 1)[0]
+      : undefined;
+    const next = { ...this.data, revision: this.data.revision + 1, entries };
+    if (this.save[saveJournalAppend]) {
+      // 파일 저장소는 전체 검증과 인덱스 확정이 끝나야 독립된 기록을 반환한다.
+      this.data = this.save[saveJournalAppend](next);
+    } else {
+      // 임의의 저장 콜백에는 이전 기록과 새 기록 어느 쪽도 노출하지 않는다.
+      const checked = JournalData.parse(next);
+      this.save(copyJournal(checked));
+      this.data = checked;
+    }
+    if (removed) this.normalized.delete(removed.id);
   }
   pin(id,pinned){this.change(next=>{const entry=next.entries.find(e=>e.id===id);if(!entry)throw new Error('대화 기억을 찾을 수 없습니다.');if(entry.pinned===pinned)return false;if(pinned&&next.entries.filter(e=>e.pinned).length>=PIN_LIMIT)throw new Error(`대화는 ${PIN_LIMIT}개까지 고정할 수 있습니다.`);entry.pinned=pinned;});}
   annotateTranscription(id,correction){let changed=false;this.change(next=>{const entry=next.entries.find(e=>e.id===id);if(!entry||entry.personaId!=='streamer'||entry.transcription?.source!=='microphone'||entry.transcription.correction)return false;entry.transcription=Transcription.parse({source:'microphone',correction});changed=true;});if(changed)this.normalized.delete(id);return changed;}
@@ -43,17 +92,86 @@ export class ConversationJournal {
     const needle=normalize(query).trim();const matches=this.data.entries.filter(e=>(!viewerId||e.witnesses.includes(viewerId))&&(!pinned||e.pinned)&&(!needle||normalize(memoryText(e)+' '+e.name+' '+e.title).includes(needle))).slice().reverse();
     return {entries:structuredClone(matches.slice(offset,offset+limit)),total:matches.length,offset,...this.summary()};
   }
-  recall(viewerId,query='',excludeIds=[]){
-    const excluded=new Set(excludeIds);let topic=query;for(const name of new Set(this.data.entries.map(e=>e.name)))if(name)topic=topic.replaceAll(name,' ');const words=terms(topic);
-    for(const word of [...words]){const root=word.replace(/(?:빌드|조합|전략|공략)$/,'');if(root!==word&&root.length>=2&&!words.includes(root))words.push(root);}
+  searchWords(query) {
+    let topic = query;
+    for (const name of new Set(this.data.entries.map(e => e.name))) {
+      if (name) topic = topic.replaceAll(name, ' ');
+    }
+    const words = terms(topic);
+    for (const word of [...words]) {
+      const root = word.replace(/(?:빌드|조합|전략|공략)$/, '');
+      if (root !== word && root.length >= 2 && !words.includes(root)) words.push(root);
+    }
+    return words;
+  }
+
+  normalizedText(entry) {
+    if (!this.normalized.has(entry.id)) this.normalized.set(entry.id, normalize(memoryText(entry)));
+    return this.normalized.get(entry.id);
+  }
+
+  // 질의와 발언 원문만 보고 계산할 수 있는 부분이다. 목격 여부와 빈도는 여기서 공유하지 않는다.
+  prepareMatches(query) {
+    const patterns = this.searchWords(query).map(word => ({
+      word,
+      pairs: word.length >= 3 && /[가-힣]/.test(word)
+        ? Array.from({ length: word.length - 1 }, (_, i) => word.slice(i, i + 2))
+        : null,
+    }));
+    const countPairs = preparePairCounter(patterns);
+    const matches = new Map();
+    return entry => {
+      const cached = matches.get(entry);
+      if (cached) return cached;
+      const text = this.normalizedText(entry);
+      const counts = countPairs?.(text);
+      const hits = [];
+      for (let i = 0; i < patterns.length; i++) {
+        const { word, pairs } = patterns[i];
+        if (counts && counts[i] * 2 < (pairs?.length ?? 1)) continue;
+        if (text.includes(word)) hits.push({ word, match: 1 });
+        else if (pairs) {
+          let found = counts?.[i] ?? 0;
+          if (!counts) {
+            for (const pair of pairs) if (text.includes(pair)) found++;
+          }
+          const ratio = found / pairs.length;
+          if (ratio >= 0.5) hits.push({ word, match: ratio * 0.5 });
+        }
+      }
+      matches.set(entry, hits);
+      return hits;
+    };
+  }
+
+  // 한 번의 요청 준비가 끝나면 이 객체와 단어 대조 결과도 함께 버린다.
+  forRequest() {
+    const journal = this;
+    let snapshot, revision, topic, matches;
+    return {
+      get data() { return journal.data; },
+      recall(viewerId, query = '', excludeIds = []) {
+        if (snapshot !== journal.data || revision !== journal.data.revision || topic !== query) {
+          matches = journal.prepareMatches(query);
+          snapshot = journal.data;
+          revision = snapshot.revision;
+          topic = query;
+        }
+        return journal.#recall(viewerId, query, excludeIds, matches);
+      },
+    };
+  }
+
+  recall(viewerId, query = '', excludeIds = []) {
+    return this.#recall(viewerId, query, excludeIds, this.prepareMatches(query));
+  }
+
+  #recall(viewerId, query, excludeIds, matches) {
+    const excluded = new Set(excludeIds);
     const candidates=this.data.entries.filter(e=>e.witnesses.includes(viewerId)&&!excluded.has(e.id)&&!(e.transcription?.source==='microphone'&&transcriptAnomaly(e.text)));
     const frequency=new Map();const scored=candidates.map((entry,index)=>{
-      if(!this.normalized.has(entry.id))this.normalized.set(entry.id,normalize(memoryText(entry)));
-      const text=this.normalized.get(entry.id),hits=words.flatMap(word=>{
-        let match=text.includes(word)?1:0;
-        if(!match&&word.length>=3&&/[가-힣]/.test(word)){let found=0;for(let i=0;i<word.length-1;i++)if(text.includes(word.slice(i,i+2)))found++;const ratio=found/(word.length-1);if(ratio>=.5)match=ratio*.5;}
-        if(!match)return [];frequency.set(word,(frequency.get(word)||0)+1);return [{word,match}];
-      });
+      const hits = matches(entry);
+      for (const { word } of hits) frequency.set(word, (frequency.get(word) || 0) + 1);
       // Lexical retrieval is intentionally inspectable, not semantic/emotional inference.
       return {entry,index,hits,relevance:0,anchor:/좋아|싫어|약속|취향|구호|별명|불편|그만|원해|바꿀|정정/.test(entry.text)};
     });

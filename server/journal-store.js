@@ -3,8 +3,8 @@ import {resolve,join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import {JsonStore} from './storage.js';
-import {JournalData,emptyJournal} from './conversation-journal.js';
-import {assertSupportedProfileFormat,readProfileFormat,writeProfileFormat,LONG_SPEECH_FORMAT} from './profile-capabilities.js';
+import {JournalData,emptyJournal,copyJournal,saveJournalAppend} from './conversation-journal.js';
+import {assertSupportedProfileFormat,readProfileFormat,writeProfileFormat,requiredProfileFormat,LONG_SPEECH_FORMAT} from './profile-capabilities.js';
 
 const Index=z.object({version:z.literal(1),revision:z.number().int().nonnegative(),nextOrder:z.number().int().nonnegative(),chunks:z.record(z.string().regex(/^[a-f0-9]{2}$/),z.string().regex(/^[a-f0-9]{64}$/))});
 const emptyIndex=()=>({version:1,revision:0,nextOrder:0,chunks:{}});
@@ -14,9 +14,17 @@ const same=(a,b)=>a.id===b.id&&a.sessionId===b.sessionId&&a.at===b.at&&a.persona
 // Immutable hash-named buckets + one atomic, backed-up index commit. A source
 // belongs to its UUID prefix bucket, so eviction doesn't rewrite every bucket.
 export class JournalStore {
+  #onValidatedIndex;
   constructor(dir){
-    this.dir=resolve(dir);this.chunkDir=join(this.dir,'conversation-journal-chunks');this.file=join(this.dir,'conversation-journal-index.json');this.loading=false;this.current=emptyIndex();this.rows=new Map();this.buckets=new Map();this.data=emptyJournal();
-    this.index=new JsonStore(this.file,{initial:emptyIndex,validate:value=>{const v=Index.parse(value);if(this.loading)this.readSnapshot(v);return v;}});
+    this.dir=resolve(dir);this.chunkDir=join(this.dir,'conversation-journal-chunks');this.file=join(this.dir,'conversation-journal-index.json');this.current=emptyIndex();this.rows=new Map();this.buckets=new Map();this.data=emptyJournal();
+    this.index = new JsonStore(this.file, {
+      initial: emptyIndex,
+      validate: value => {
+        const index = Index.parse(value);
+        this.#onValidatedIndex?.(index);
+        return index;
+      },
+    });
     this.legacy=new JsonStore(join(this.dir,'conversation-journal.json'),{initial:emptyJournal,validate:value=>JournalData.parse(value)});
   }
   get warnings(){return [...this.index.warnings,...this.legacy.warnings,...(this.cleanupWarning?[this.cleanupWarning]:[])];}
@@ -36,11 +44,33 @@ export class JournalStore {
     // an old monolithic migration source after a damaged committed index.
     const hasIndex=existsSync(this.file)||(existsSync(this.dir)&&readdirSync(this.dir).some(n=>/^conversation-journal-index\.json\.bak\.\d+$/.test(n)));
     if(!hasIndex){this.data=this.legacy.load();this.rows=new Map(this.data.entries.map((entry,order)=>[entry.id,{entry,order}]));this.current={...emptyIndex(),revision:this.data.revision,nextOrder:this.rows.size};this.buckets=new Map();return structuredClone(this.data);}
-    this.loading=true;try{this.current=this.index.load();}finally{this.loading=false;}
-    const snapshot=this.readSnapshot(this.current);this.data=snapshot.data;this.rows=snapshot.rows;this.buckets=snapshot.buckets;return structuredClone(this.data);
+    // JsonStore tries each candidate synchronously. Validate all its chunks here
+    // so a bad primary can fall back, then publish exactly what we validated.
+    let snapshot;
+    this.#onValidatedIndex = index => { snapshot = this.readSnapshot(index); };
+    try {
+      const current = this.index.load();
+      if (!snapshot) throw Error('대화 기억 검증 결과가 없습니다.');
+      const data = structuredClone(snapshot.data);
+      this.current = current;
+      this.data = snapshot.data;
+      this.rows = snapshot.rows;
+      this.buckets = snapshot.buckets;
+      return data;
+    } finally {
+      this.#onValidatedIndex = undefined;
+    }
   }
-  save(value){
+  writer(protectReaders) {
+    const save = value => this.save(value, { protectReaders });
+    save[saveJournalAppend] = value => this.save(value, { protectReaders, returnSnapshot: true });
+    return save;
+  }
+  save(value, { protectReaders, returnSnapshot = false } = {}){
     const data=JournalData.parse(value),next={version:1,revision:data.revision,nextOrder:this.current.nextOrder,chunks:{}},buckets=new Map(),rows=new Map();
+    // 쓰기 전에 사본을 준비해 메모리와 저장소의 행을 분리하고 확정 이후의 복사 실패를 피한다.
+    const snapshot = returnSnapshot ? copyJournal(data) : undefined;
+    protectReaders?.(requiredProfileFormat('journal', data));
     assertSupportedProfileFormat(readProfileFormat(this.dir));
     for(const entry of data.entries){const old=this.rows.get(entry.id);const row=old&&same(old.entry,entry)?old:{entry,order:old?.order??next.nextOrder++};rows.set(entry.id,row);const key=entry.id.slice(0,2).toLowerCase();if(!buckets.has(key))buckets.set(key,[]);buckets.get(key).push(row);}
     this.ensureDir();
@@ -57,6 +87,7 @@ export class JournalStore {
     if(data.entries.some(entry=>entry.text.length>3000))writeProfileFormat(this.dir,LONG_SPEECH_FORMAT);
     this.index.save(next);this.current=next;this.rows=rows;this.buckets=buckets;this.data=data;
     if(data.revision%64===0)try{this.collect();}catch(error){this.cleanupWarning='대화 기억 정리를 미뤘습니다. '+error.message;}
+    return snapshot;
   }
   collect(){
     this.ensureDir();const retained=new Set(Object.values(this.current.chunks));

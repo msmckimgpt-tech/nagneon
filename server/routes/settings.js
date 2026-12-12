@@ -21,6 +21,8 @@ export function registerSettingsRoutes(
   app.get('/api/state', (_req, res) => res.json(studio.state()));
   app.get('/api/ai', (_req, res) => res.json(studio.ai.snapshot()));
   app.patch('/api/ai/policy', (req, res) => res.json(studio.ai.update(req.body)));
+  const feeds = new Set();
+  const publishState = (state) => StateFeed.broadcast(feeds, state);
   app.get('/api/events', (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Connection', 'keep-alive');
@@ -29,16 +31,17 @@ export function registerSettingsRoutes(
       patches: req.query.transport === 'patches',
       currentState: () => studio.state(),
     });
-    const send = (state) => feed.send(state);
-    send(studio.state());
-    studio.on('state', send);
+    feed.send(studio.state());
+    if (!feeds.size) studio.on('state', publishState);
+    feeds.add(feed);
     const display = (value) => feed.display(value);
     studio.on('chat-display', display);
     const timer = setInterval(() => feed.heartbeat(), 15000);
     req.on('close', () => {
       clearInterval(timer);
       feed.close();
-      studio.off('state', send);
+      feeds.delete(feed);
+      if (!feeds.size) studio.off('state', publishState);
       studio.off('chat-display', display);
     });
   });

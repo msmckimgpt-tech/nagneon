@@ -183,7 +183,7 @@ export function prepareLiveReaction(
     studio.messages,
     screenTimeline?.sourceChanged ? null : studio.observation,
     {
-      journal: studio.journal,
+      journal: studio.journal.forRequest?.() ?? studio.journal,
       social: studio.social,
       clips: studio.clips,
       economy: studio.economy,

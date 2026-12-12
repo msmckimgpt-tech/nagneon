@@ -302,11 +302,7 @@ async function startServerImpl(
   const journalStorage = persist ? new JournalStore(dataDir) : null;
   const journalStore = {
     data: journalStorage?.load() || emptyJournal(),
-    save: (value) => {
-      if (!journalStorage) return;
-      protectExpandedReaders(requiredProfileFormat('journal', value));
-      journalStorage.save(value);
-    },
+    save: journalStorage?.writer(protectExpandedReaders),
   };
   if (journalStorage) stores.push(journalStorage);
 

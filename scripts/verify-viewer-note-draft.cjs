@@ -31,7 +31,7 @@ app.whenReady().then(async()=>{
   const open=async()=>{
    win=new BrowserWindow({width:1280,height:900,show:false,webPreferences:{offscreen:true,backgroundThrottling:false,session:createStudioSession(session,service),contextIsolation:true,sandbox:true}});
    await win.loadURL(service.url);await until(`!!document.querySelector('.app-shell')`);
-   await js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='나의 관객').click()`);await until(`!!document.querySelector('.persona-card textarea')`);
+   await js(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='관객').click()`);await until(`!!document.querySelector('.persona-card textarea')`);
   };
   await open();assert.equal(await js(`${note}.value`),'처음 메모');
   // Server commits and SSE arrives, but the HTTP acknowledgement is delayed.

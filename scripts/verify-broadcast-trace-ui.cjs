@@ -139,7 +139,11 @@ app.whenReady().then(async () => {
         ),
     );
     mark('real chat renderer acknowledges a published synthetic reply');
-    await click('매니저');
+    await click('연결 설정');
+    await until('!!document.querySelector("#settings-tab-connection")');
+    await js('document.querySelector("#settings-tab-connection").click()');
+    await until('!!document.querySelector("#settings-panel-connection .reaction-diagnostics")');
+    await js('document.querySelector(".reaction-diagnostics").parentElement.open=true');
     await until('!!document.querySelector(".reaction-diagnostics")');
     await js('document.querySelector(".reaction-diagnostics").open=true');
     await until('document.querySelector(".reaction-diagnostics").innerText.includes("모델 호출")');
