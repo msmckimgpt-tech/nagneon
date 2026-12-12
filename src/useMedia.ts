@@ -10,45 +10,55 @@ import { ContinuousListening } from './continuous-listening.ts';
 import { TemporalFrames } from './temporal-frames';
 import { startTemporalCapture } from './temporal-capture';
 import { prepareCapture, releaseCapture, type CapturePhase } from './capture-preparation';
-import {
-  acquireMicrophone,
-  microphoneFailure,
-  MicrophoneRetry,
-  type MicrophoneChoice,
-} from './microphone-device';
+import { LiveMicrophone } from './microphone-device';
 
-export function useMedia(state: State | null, onError: (s: string) => void) {
+export function useMedia(
+  state: State | null,
+  onError: (s: string) => void,
+  onMicIssue?: (s: string) => void,
+  connected = true,
+) {
   const video = useRef<HTMLVideoElement>(null),
     screenStream = useRef<MediaStream | null>(null),
     micStream = useRef<MediaStream | null>(null);
   const captureVideo = useRef<HTMLVideoElement | null>(null),
     wasRunning = useRef(false),
-    captureEpoch = useRef(0),
-    acquiringMic = useRef(false);
+    captureEpoch = useRef(0);
   const temporal = useRef(new TemporalFrames());
   const [captureRevision, setCaptureRevision] = useState(0);
   const [sharing, setSharing] = useState(false),
-    [mic, setMic] = useState(false),
-    [micPreparing, setMicPreparing] = useState(false),
+    [, refreshMic] = useState(0),
     [level, setLevel] = useState(0),
     [transcript, setTranscript] = useState(''),
     [delivery, setDelivery] = useState('');
-  const micRetry = useRef(new MicrophoneRetry()),
-    connectedDevice = useRef('');
-  const [micStatus, setMicStatus] = useState('방송 시작 시 자동 연결');
-  const selectedDevice = useRef(state?.microphone?.deviceId || '');
-  const micPreparation = useRef<AbortController | null>(null);
-  const micStabilityTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const micIssue = useRef(onMicIssue),
+    connectedRef = useRef(connected);
+  micIssue.current = onMicIssue;
+  connectedRef.current = connected;
+  const stoppedSession = useRef<string | null>(null),
+    lastSession = useRef<string | null>(null);
+  const input = useRef<LiveMicrophone | null>(null);
+  if (!input.current)
+    input.current = new LiveMicrophone({
+      get devices() {
+        return navigator.mediaDevices;
+      },
+      session: microphoneSession,
+      prepare: prepareMic,
+      listen: listenMic,
+      release: releaseMic,
+      issue: reportMic,
+      change: () => refreshMic((revision) => revision + 1),
+    });
+  const microphone = input.current;
   const capturePreparation = useRef<AbortController | null>(null),
     [capturePreparing, setCapturePreparing] = useState<CapturePhase | null>(null);
-  const recording = useRef(false),
-    listening = useRef<ContinuousListening | null>(null);
+  const listening = useRef<ContinuousListening | null>(null);
   const priorListeningDrain = useRef<Promise<void>>(Promise.resolve());
   const stateRef = useRef(state);
   stateRef.current = state;
   const pendingSpeech = useRef(new SpeechOutbox());
-  const epoch = useRef(0),
-    wake = useRef<() => void>(() => {});
+  const wake = useRef<() => void>(() => {});
   const clipUploads = useRef<ClipUploads | null>(null);
   const errorRef = useRef(onError);
   errorRef.current = onError;
@@ -183,52 +193,137 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     }
     captureVideo.current = null;
   }
-  function stopMic(keepRequested = false) {
-    if (!keepRequested) micRetry.current.stop();
-    if (micStabilityTimer.current) {
-      clearTimeout(micStabilityTimer.current);
-      micStabilityTimer.current = null;
-    }
-    clipUploads.current?.dispose();
-    epoch.current++;
-    micPreparation.current?.abort();
-    micPreparation.current = null;
-    setMicPreparing(false);
-    recording.current = false;
+  function microphoneSession() {
+    const current = stateRef.current;
+    if (
+      !connectedRef.current ||
+      !current?.running ||
+      !current.sessionId ||
+      current.settings.mode !== 'live' ||
+      current.sessionId === stoppedSession.current
+    )
+      return null;
+    const native = current.nativeAudio;
+    if (
+      native?.mode === 'remote' &&
+      (!native.consent ||
+        native.consentVersion !== 2 ||
+        !native.configured ||
+        current.ai?.policy.paused ||
+        current.ai?.policy.features['native-audio'] === false)
+    )
+      return null;
+    return JSON.stringify([current.sessionId, native?.mode, native?.transport]);
+  }
+
+  // The device owner never touches the screen or system-sound streams. Finish
+  // already accepted speech in order, even across a manual device switch.
+  function releaseMic() {
+    if (micStream.current) clipUploads.current?.dispose();
     const listener = listening.current;
-    listener?.stopCapture();
-    if (listener)
+    listening.current = null;
+    if (listener) {
+      listener.stopCapture();
       priorListeningDrain.current = Promise.all([
         priorListeningDrain.current,
         listener.drained,
       ]).then(() => {});
-    listening.current = null;
-    micStream.current?.getTracks().forEach((t) => {
-      t.onended = null;
-      t.onmute = null;
-      t.onunmute = null;
-      t.stop();
-    });
+    }
     micStream.current = null;
-    connectedDevice.current = '';
-    setMic(false);
     setLevel(0);
     setTranscript('');
     setDelivery('');
-    setMicStatus('마이크 꺼짐');
   }
-  function reconnectMic() {
-    stopMic(true);
-    void startMic();
+
+  async function prepareMic(signal: AbortSignal) {
+    const response = await fetch('/api/audio/prepare', {
+      method: 'POST',
+      headers: { 'X-Backseat-Client': 'studio' },
+      signal,
+    });
+    const prepared = await response.json();
+    if (!response.ok) throw Error(prepared.error || '음성 인식기를 준비하지 못했습니다.');
+    const native = stateRef.current?.nativeAudio;
+    if (native && (native.mode === 'remote') !== (prepared.nativeAudio === true))
+      throw Error('음성 전달 방식이 변경됐습니다.');
+    return prepared.nativeAudio === true;
+  }
+
+  async function listenMic(
+    stream: MediaStream,
+    remote: boolean,
+    signal: AbortSignal,
+    current: () => boolean,
+    failed: (error: Error) => void,
+  ) {
+    const s = stateRef.current!;
+    const speechSessionId = s.sessionId,
+      deliveryGate = priorListeningDrain.current;
+    if (!speechSessionId || !current()) throw Error('진행 중인 방송이 없습니다.');
+    const listener = new ContinuousListening({
+      sessionId: speechSessionId,
+      remote,
+      signal,
+      track: stream.getAudioTracks()[0],
+      speechLatencyMode: s.settings.speechLatencyMode || 'fast',
+      onLevel: (value) => {
+        if (current()) setLevel(value);
+      },
+      attachScreen: (capture) => {
+        capture.screen = temporal.current.speechWindow(capture.startedAt, capture.endedAt);
+      },
+      onTranscript: (text, capture, cues) => {
+        void deliveryGate.then(() => {
+          if (
+            stateRef.current?.running &&
+            stateRef.current.sessionId === speechSessionId &&
+            stoppedSession.current !== speechSessionId
+          ) {
+            if (current()) {
+              setTranscript(text);
+              setDelivery(cues?.delivery || '');
+            }
+            say(text, 'microphone', capture);
+          }
+        });
+      },
+      onError: (message) => {
+        if (current()) microphone.report(message);
+      },
+      onStorageFailure: () => {
+        if (current())
+          errorRef.current(
+            '원음 복구 파일 저장에 일시 오류가 있었습니다. 저장 상태를 확인해주세요.',
+          );
+      },
+      onCaptureFailure: (error) => failed(error || new Error('마이크 연속 입력이 끊겼습니다.')),
+    });
+    listening.current = listener;
+    await listener.start();
+    if (!current()) {
+      listener.stopCapture();
+      return;
+    }
+    micStream.current = stream;
+  }
+
+  function reportMic(message: string) {
+    if (micIssue.current) micIssue.current(message);
+    else if (message) errorRef.current(message);
+  }
+  function stopMic() {
+    microphone.stop();
+  }
+  function startMic() {
+    return microphone.start();
   }
   function stopAll() {
+    stoppedSession.current = stateRef.current?.sessionId || null;
     stopScreen();
     stopMic();
     priorListeningDrain.current = Promise.resolve();
     if (pendingSpeech.current.items.some((item) => item.source === 'microphone'))
-      errorRef.current(
-        '방송 종료 전에 전달되지 않은 음성 발언이 있어 이 PC에 임시 보관했습니다.',
-      );
+      errorRef.current('방송 종료 전에 전달되지 않은 음성 발언이 있어 이 PC에 임시 보관했습니다.');
     pendingSpeech.current.clear();
   }
   async function share(sourceId?: string, options = { systemAudio: false, picture: true }) {
@@ -237,10 +332,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
       preparation = new AbortController();
     capturePreparation.current = preparation;
     try {
-      if (
-        stateRef.current?.runtimeComponents &&
-        stateRef.current.settings.clipBufferEnabled
-      ) {
+      if (stateRef.current?.runtimeComponents && stateRef.current.settings.clipBufferEnabled) {
         setCapturePreparing('source');
         const response = await fetch('/api/runtime/prepare', {
           method: 'POST',
@@ -450,218 +542,60 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     micStream.current,
     outputStream,
   ]);
-  function recoverMic(error: unknown, allowRetry = true) {
-    const failure = microphoneFailure(error),
-      retry = micRetry.current.fail(allowRetry && failure.retryable);
-    stopMic(retry);
-    const status = retry
-      ? `마이크 다시 연결 중 · ${micRetry.current.failures}/3`
-      : '마이크 입력 중단 · ' + failure.message;
-    setMicStatus(status);
-    errorRef.current(
-      failure.message +
-        (retry
-          ? ' 선택한 장치로 다시 연결을 시도합니다. 장치를 찾지 못하면 같은 이름의 장치나 기본 마이크를 사용할 수 있습니다.'
-          : ' 마이크 재연결 버튼으로 다시 시도할 수 있습니다.'),
-    );
-  }
-  async function startMic(automatic = false) {
-    if (acquiringMic.current || micStream.current) return;
-    if (!stateRef.current?.running || stateRef.current.settings.mode !== 'live') {
-      errorRef.current('실제 AI 방송을 시작한 뒤 마이크를 켜주세요.');
-      return;
-    }
-    if (automatic) {
-      if (!micRetry.current.ready()) return;
-    } else micRetry.current.request();
-    acquiringMic.current = true;
-    const generation = ++epoch.current,
-      preparation = new AbortController();
-    micPreparation.current = preparation;
-    setMicPreparing(true);
-    setMicStatus('마이크 연결 중');
-    try {
-      const response = await fetch('/api/audio/prepare', {
-        method: 'POST',
-        headers: { 'X-Backseat-Client': 'studio' },
-        signal: preparation.signal,
-      });
-      const prepared = await response.json();
-      if (!response.ok) throw Error(prepared.error || '음성 인식기를 준비하지 못했습니다.');
-      if (generation !== epoch.current || !stateRef.current?.running) return;
-      const selected =
-        stateRef.current?.microphone ||
-        (await api<MicrophoneChoice>('microphone/config', undefined, 'GET'));
-      preparation.signal.throwIfAborted();
-      const { stream, choice } = await acquireMicrophone({
-        deviceId: selected.deviceId,
-        label: selected.label,
-        signal: preparation.signal,
-      });
-      if (generation !== epoch.current || !stateRef.current?.running) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      micStream.current = stream;
-      connectedDevice.current = choice.deviceId;
-      if (
-        choice.deviceId &&
-        !['default', 'communications'].includes(choice.deviceId) &&
-        choice.deviceId !== selected.deviceId
-      ) {
-        void api('microphone/config', choice).catch(() => {});
-      }
-      if (generation !== epoch.current || !stateRef.current?.running) return;
-      for (const track of stream.getAudioTracks()) {
-        track.onended = () => {
-          if (generation === epoch.current)
-            recoverMic(new DOMException('마이크 입력이 종료됐습니다.', 'NotReadableError'));
-        };
-        track.onmute = () => {
-          if (generation === epoch.current) {
-            setMicStatus('마이크 신호 중단 · 장치를 확인해주세요');
-            setLevel(0);
-          }
-        };
-        track.onunmute = () => {
-          if (generation === epoch.current) setMicStatus('마이크 연결됨 · ' + choice.label);
-        };
-      }
-      const speechSessionId = stateRef.current.sessionId,
-        deliveryGate = priorListeningDrain.current;
-      const listener = await new ContinuousListening({
-        sessionId: speechSessionId,
-        remote: prepared.nativeAudio === true,
-        signal: preparation.signal,
-        track: stream.getAudioTracks()[0],
-        speechLatencyMode: stateRef.current.settings.speechLatencyMode || 'fast',
-        onLevel: (value) => setLevel(value),
-        attachScreen: (capture) => {
-          capture.screen = temporal.current.speechWindow(capture.startedAt, capture.endedAt);
-        },
-        onTranscript: (text, capture, cues) => {
-          void deliveryGate.then(() => {
-            if (stateRef.current?.running && stateRef.current.sessionId === speechSessionId) {
-              setTranscript(text);
-              setDelivery(cues?.delivery || '');
-              say(text, 'microphone', capture);
-            }
-          });
-        },
-        onError: (message) => {
-          if (stateRef.current?.sessionId === speechSessionId) errorRef.current(message);
-        },
-        onStorageFailure: () => {
-          if (generation === epoch.current)
-            errorRef.current(
-              '원음 복구 파일 저장에 일시 오류가 있었지만 실시간 마이크 청취는 계속 유지합니다.',
-            );
-        },
-        onCaptureFailure: (error) => {
-          if (generation === epoch.current)
-            recoverMic(error || new Error('마이크 연속 입력이 끊겼습니다.'));
-        },
-      }).start();
-      if (generation !== epoch.current || !stateRef.current?.running) {
-        listener.stopCapture();
-        return;
-      }
-      listening.current = listener;
-      recording.current = true;
-      setMic(true);
-      if (micStabilityTimer.current) clearTimeout(micStabilityTimer.current);
-      micStabilityTimer.current = setTimeout(() => {
-        micStabilityTimer.current = null;
-        if (generation === epoch.current && recording.current) {
-          micRetry.current.resetFailures();
-        }
-      }, 15000);
-      setMicStatus(
-        stream.getAudioTracks()[0].muted
-          ? '마이크 신호 중단 · 장치를 확인해주세요'
-          : '마이크 연결됨 · ' + choice.label,
-      );
-    } catch (e) {
-      if (generation === epoch.current && !preparation.signal.aborted) {
-        const components = stateRef.current?.runtimeComponents;
-        const needed = [
-          'audio',
-          'microphone',
-          ...(stateRef.current?.settings.speechDevice === 'gpu' ? ['gpu'] : []),
-        ];
-        const needsPreparation =
-          stateRef.current?.nativeAudio?.mode !== 'remote' &&
-          components &&
-          needed.some((id) => components.components.find((c) => c.id === id)?.status !== 'ready');
-        const remote = stateRef.current?.nativeAudio;
-        const nativeBlocked = remote?.mode === 'remote' && (!remote.configured || !remote.consent);
-        recoverMic(e, !needsPreparation && !nativeBlocked);
-      }
-    } finally {
-      acquiringMic.current = false;
-      if (micPreparation.current === preparation) {
-        micPreparation.current = null;
-        setMicPreparing(false);
-      }
-    }
-  }
+  const micSession = microphoneSession();
   useEffect(() => {
-    if (!state?.running || state.settings.mode !== 'live') return;
-    const reconnect = () => {
-      const current = stateRef.current;
-      if (!micRetry.current.ready()) return;
-      if (current?.runtimeComponents && current.nativeAudio?.mode !== 'remote') {
-        const needed = [
-          'audio',
-          'microphone',
-          ...(current.settings.speechDevice === 'gpu' ? ['gpu'] : []),
-        ];
-        if (
-          needed.some(
-            (id) =>
-              current.runtimeComponents!.components.find((c) => c.id === id)?.status !== 'ready',
-          )
-        )
-          return;
-      }
-      if (!recording.current) void startMic(true);
-    };
-    reconnect();
-    const timer = setInterval(reconnect, 1000);
-    navigator.mediaDevices.addEventListener('devicechange', reconnect);
-    return () => {
-      clearInterval(timer);
-      navigator.mediaDevices.removeEventListener('devicechange', reconnect);
-    };
-  }, [state?.running, state?.sessionId, state?.settings.mode]);
-  useEffect(() => {
-    const next = state?.microphone?.deviceId || '',
-      previous = selectedDevice.current;
-    selectedDevice.current = next;
+    const session = state?.running ? state.sessionId : null;
     if (
-      next &&
-      next !== previous &&
-      connectedDevice.current !== next &&
-      micRetry.current.requested
-    ) {
-      stopMic(true);
-      micRetry.current.request();
-      setMicStatus('선택한 마이크로 변경 중');
+      (lastSession.current && lastSession.current !== session) ||
+      (microphone.session && microphone.session !== micSession)
+    )
+      stopMic();
+    lastSession.current = session;
+    if (!state || !connected || (state.running && !micSession)) {
+      if (microphone.choice !== 'off' || microphone.waiting) stopMic();
+      if (!state || !connected) return;
     }
-  }, [state?.microphone?.deviceId]);
+    if (
+      micSession &&
+      (state.nativeAudio?.mode !== 'remote' || state.nativeAudio.transport !== 'subscription') &&
+      microphone.choice !== 'off' &&
+      !microphone.session
+    )
+      void startMic();
+    const changed = () => {
+      void microphone.refresh('devicechange');
+    };
+    const resume = () => {
+      if (document.visibilityState !== 'hidden') void microphone.refresh('resume');
+    };
+    const leave = () => stopMic();
+    void microphone.refresh();
+    navigator.mediaDevices?.addEventListener('devicechange', changed);
+    window.addEventListener('focus', resume);
+    window.addEventListener('pageshow', resume);
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', resume);
+    return () => {
+      navigator.mediaDevices?.removeEventListener('devicechange', changed);
+      window.removeEventListener('focus', resume);
+      window.removeEventListener('pageshow', resume);
+      window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', resume);
+    };
+  }, [!!state, connected, state?.running, state?.sessionId, micSession]);
+
   useEffect(() => {
     const native = state?.nativeAudio;
     if (
       native?.mode === 'remote' &&
+      native.inputEpoch &&
       native.inputEpoch === listening.current?.inputEpoch &&
       !native.active &&
-      !acquiringMic.current
+      microphone.active
     ) {
-      stopMic();
-      setMicStatus('구독 음성 연결 중단 · 다시 연결해주세요');
-      if (native.error) errorRef.current(native.error);
+      microphone.stop('마이크 음성 연결을 확인하세요.');
     }
-  }, [state?.nativeAudio?.active, state?.nativeAudio?.inputEpoch]);
+  }, [state?.nativeAudio?.active, state?.nativeAudio?.inputEpoch, microphone.active]);
   useEffect(() => {
     if (!state?.running) return;
     let disposed = false,
@@ -738,10 +672,14 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
             ['unchanged-input', 'stale-screen'].includes(result.skipped || ''))
         )
           temporal.current.acknowledge(window);
-        if (result.ok || ['unchanged-input', 'stale-screen', 'backoff'].includes(result.skipped || '')) {
+        if (
+          result.ok ||
+          ['unchanged-input', 'stale-screen', 'backoff'].includes(result.skipped || '')
+        ) {
           answeredVersion = requestSpeechVersion;
           const hadSpeechOrMessage =
-            requestSpeechVersion > (current.nativeAudio?.applied || 0) + (current.subscriptionSound?.applied || 0) ||
+            requestSpeechVersion >
+              (current.nativeAudio?.applied || 0) + (current.subscriptionSound?.applied || 0) ||
             speechVersion > answeredVersion ||
             (result.ok && result.skipped !== 'unchanged-input' && !result.nonSpeech);
           if (result.skipped === 'unchanged-input' || result.skipped === 'backoff') {
@@ -792,13 +730,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
   }, [state?.running]);
   useEffect(
     () => () => {
-      epoch.current++;
-      if (micStabilityTimer.current) {
-        clearTimeout(micStabilityTimer.current);
-        micStabilityTimer.current = null;
-      }
-      micPreparation.current?.abort();
-      micPreparation.current = null;
+      microphone.stop();
       pendingSpeech.current.clear();
       temporal.current.reset();
       captureEpoch.current++;
@@ -809,10 +741,6 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
         captureVideo.current.pause();
         captureVideo.current.srcObject = null;
       }
-      recording.current = false;
-      listening.current?.stopCapture();
-      listening.current = null;
-      micStream.current?.getTracks().forEach((t) => t.stop());
     },
     [],
   );
@@ -826,9 +754,12 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     soundLevel: sound.level,
     soundProblem: sound.problem,
     stopSound,
-    mic,
-    micStatus,
-    micPreparing,
+    microphone,
+    mic: microphone.active,
+    get micChoice() {
+      return microphone.choice;
+    },
+    micPreparing: microphone.pending,
     level,
     transcript,
     delivery,
@@ -836,7 +767,7 @@ export function useMedia(state: State | null, onError: (s: string) => void) {
     stopPicture,
     stopScreen,
     startMic,
-    reconnectMic,
+    reconnectMic: () => microphone.reconnect(),
     stopMic,
     stopAll,
     say,

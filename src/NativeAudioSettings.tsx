@@ -68,9 +68,8 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
         {mode === 'remote' && (
           <>
             <p>
-              이 설정을 적용하면 나그네온의 방송 시작 버튼으로 마이크와 전용 음성 연결이 함께
-              시작됩니다. 방송 중에는 마이크 연결 버튼으로 다시 켤 수 있습니다. ChatGPT 앱을 직접
-              조작하거나 전달 명령을 말할 필요가 없습니다. GPT의 답변 소리는 재생하지 않습니다.
+              마이크를 미리 선택하면 방송 시작과 함께 연결합니다. 방송 중에도 마이크 목록에서
+              켜고 끄거나 바꿀 수 있습니다. GPT의 답변 소리는 재생하지 않습니다.
             </p>
             <p className="field-note">
               기존 ChatGPT 구독 포함량을 사용합니다. API 키와 별도 결제는 필요하지 않습니다.
@@ -79,7 +78,7 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
             </p>
             <p className="field-note">
               관객은 마이크 발언, 선택한 게임 화면, 게임·시스템 소리 속 발언을 함께 참고합니다.
-              게임·시스템 소리는 방송과 함께 연결되며 별도로 끄지 않습니다. 다른 앱의
+              게임 방송에서는 게임·시스템 소리도 함께 연결됩니다. 다른 앱의
               알림·음악·통화도 Windows 출력 소리에 포함됩니다. 다른 창의 화면은 보내지 않습니다.
             </p>
             <label className="set-check">
@@ -110,7 +109,6 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
         </button>
         <p role="status">
           {message ||
-            current.error ||
             (current.active
               ? stages[current.stage || 'listening']
               : mode === 'remote'

@@ -1,11 +1,9 @@
 export type MicrophoneChoice = { deviceId: string; label: string };
-export const concreteMicrophones = (devices: MediaDeviceInfo[]) =>
-  devices.filter(
-    (device) =>
-      device.kind === 'audioinput' &&
-      device.deviceId &&
-      !['default', 'communications'].includes(device.deviceId),
-  );
+import { concreteMicrophones } from './live-microphone.ts';
+export { concreteMicrophones, LiveMicrophone } from './live-microphone.ts';
+
+// Compatibility for callers of the old saved-preference API. The studio uses
+// LiveMicrophone exclusively and never supplies persisted device preferences.
 
 // Browser permission prompts cannot be aborted. Keep ownership of late streams
 // even when a stop, source change or timeout has already settled this attempt.

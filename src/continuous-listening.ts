@@ -50,6 +50,8 @@ export class ContinuousListening {
   retryTimer: ReturnType<typeof setInterval> | null = null;
   finishTimer: ReturnType<typeof setInterval> | null = null;
   lastErrorAt = 0;
+  private recoveryFailed = false;
+  private missedContexts = 0;
   stoppedAt = 0;
   startController = new AbortController();
   readonly drained: Promise<void>;
@@ -187,6 +189,7 @@ export class ContinuousListening {
         signal,
       });
       const result = await response.json();
+      signal.throwIfAborted();
       if (!response.ok) throw new Error(result.error || '원격 원음 연결을 시작하지 못했습니다.');
       this.segmenter.wallStartedAt = result.startedAt;
       if (result.transport === 'subscription') {
@@ -194,9 +197,11 @@ export class ContinuousListening {
           endpoint: this.endpoint,
           inputEpoch: this.inputEpoch,
           signal,
-          onRecoveryError: (message) => this.report(message),
+          onRecoveryError: (message) => this.note('recovery', message),
           onError: (message) => {
             this.captureFailure = new Error(message);
+            if (this.subscription?.stopReason === 'source-ended')
+              this.captureFailure.name = 'NotFoundError';
             this.report(message);
             this.stopCapture();
             this.options.onCaptureFailure?.(this.captureFailure);
@@ -268,6 +273,13 @@ export class ContinuousListening {
     if (!this.options.remote)
       this.retryTimer = setInterval(() => this.controller.retryFailed(), 5000);
     return this;
+  }
+  // A past segment or missing screen attachment cannot tell us whether
+  // the current microphone is capturing. Keep these diagnostics separate.
+  private note(kind: 'recovery' | 'context', message: string) {
+    if (kind === 'recovery') this.recoveryFailed = true;
+    else this.missedContexts++;
+    if (this.options.inputSource === 'system-output') this.report(message);
   }
   report(message: string) {
     if (Date.now() - this.lastErrorAt < 30000) return;
@@ -393,7 +405,7 @@ export class ContinuousListening {
                 }),
               });
               if (!contextResponse.ok)
-                this.report('발언 당시 화면 근거를 전달하지 못했습니다. 원음 저장은 계속합니다.');
+                this.note('context', '발언 당시 화면 근거를 전달하지 못했습니다. 원음 저장은 계속합니다.');
             }
             const response = await fetch('/api/audio/raw', {
               method: 'POST',
@@ -551,6 +563,8 @@ export class ContinuousListening {
       captured: this.continuity.snapshot().latestCapturedFrame,
       durable: this.durableThrough,
       rawQueued: this.rawQueue.length,
+      recoveryFailed: this.recoveryFailed,
+      missedContexts: this.missedContexts,
       speechQueued: this.segments.length,
       recognition: this.controller.snapshot(),
     };

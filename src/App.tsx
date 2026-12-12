@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   MessageCircle,
   Mic,
+  MicOff,
   Monitor,
   Pause,
   Play,
@@ -46,6 +47,7 @@ import { CapturePicker } from './CapturePicker';
 import { ChatDisplayToggle } from './ChatDisplayToggle';
 import { ChatBriefing } from './ChatBriefing';
 import { useMedia } from './useMedia';
+import { MicrophoneContext, MicrophonePicker } from './MicrophoneSettings';
 import { useChatFollow } from './useChatFollow';
 import { useChatHistory } from './useChatHistory';
 import { useStudioState } from './useStudioState';
@@ -184,14 +186,16 @@ export function App() {
     [tabHistory],
   );
   const chatEnd = useRef<HTMLDivElement>(null);
-  const media = useMedia(overlay ? null : state, setError);
+  const [micIssue, setMicIssue] = useState('');
+  const micSelect = useRef<HTMLSelectElement>(null);
+  const media = useMedia(overlay ? null : state, setError, setMicIssue, connected);
   const subscriptionStartPending = useRef(false);
   const broadcastAfterCapture = useRef(false);
 
   useEffect(() => {
     if (!overlay && state?.running && subscriptionStartPending.current) {
       subscriptionStartPending.current = false;
-      void media.startMic();
+      if (media.micChoice !== 'off') void media.startMic();
     }
   }, [overlay, state?.running, state?.sessionId]);
 
@@ -423,26 +427,22 @@ export function App() {
         )}
         <div className="overlay-bottom">
           {s.mode === 'rehearsal' ? 'REHEARSAL' : 'AUDIENCE'} ·{' '}
-          {present.filter((p) => !p.system).length}명
-          {state.running &&
-            s.mode === 'live' &&
-            state.nativeAudio?.mode === 'remote' &&
-            !state.nativeAudio.active &&
-            ' · 마이크 끊김'}
-          {!connected && ' · 연결 끊김'}
+          {present.filter((p) => !p.system).length}명{!connected && ' · 연결 끊김'}
         </div>
       </div>
     );
 
   if (initialGuide)
     return (
-      <Onboarding
-        state={state}
-        onDone={() => {
-          setInitialGuide(false);
-          navigateTab('studio');
-        }}
-      />
+      <MicrophoneContext.Provider value={media.microphone}>
+        <Onboarding
+          state={state}
+          onDone={() => {
+            setInitialGuide(false);
+            navigateTab('studio');
+          }}
+        />
+      </MicrophoneContext.Provider>
     );
 
   const navItems = [
@@ -738,37 +738,53 @@ export function App() {
                     )}
                     <div className="stage-controls">
                       <div>
-                        {(() => {
-                          const micStalled = media.mic && media.micStatus.includes('신호 중단');
-                          return (
-                            <button
-                              className={media.mic && !micStalled ? 'control active' : 'control'}
-                              title="마이크"
-                              disabled={
-                                (media.mic && !micStalled) ||
-                                media.micPreparing ||
-                                !state.running ||
-                                s.mode !== 'live'
-                              }
-                              onClick={() =>
-                                micStalled ? media.reconnectMic() : void media.startMic()
-                              }
-                            >
-                              <Mic size={18} />
-                              <span>
-                                {media.micPreparing
-                                  ? '마이크 연결 중'
-                                  : micStalled
-                                    ? '마이크 신호 중단 · 클릭해 재연결'
-                                    : media.mic
-                                      ? '마이크 켜짐'
-                                      : state.running && s.mode === 'live'
-                                        ? '마이크 재연결'
-                                        : '방송 시작 시 자동 연결'}
-                              </span>
-                            </button>
-                          );
-                        })()}
+                        <button
+                          className={media.mic ? 'control active' : 'control'}
+                          title="마이크"
+                          aria-label={
+                            media.micPreparing
+                              ? '마이크 연결 취소'
+                              : media.microphone.waiting
+                                ? '마이크 자동 복구 취소'
+                                : media.mic
+                                  ? micIssue
+                                    ? '마이크 다시 연결'
+                                    : '마이크 끄기'
+                                  : '마이크 선택'
+                          }
+                          aria-description={micIssue || undefined}
+                          disabled={!connected || !state.running || s.mode !== 'live'}
+                          onClick={() => {
+                            if (micIssue && media.mic) {
+                              void media.reconnectMic();
+                              return;
+                            }
+                            if (media.mic || media.micPreparing || media.microphone.waiting) {
+                              media.stopMic();
+                              return;
+                            }
+                            const picker = micSelect.current;
+                            picker?.focus();
+                            try {
+                              picker?.showPicker?.();
+                            } catch {
+                              /* Keep keyboard focus on the selector. */
+                            }
+                          }}
+                        >
+                          {micIssue ? (
+                            <MicOff size={18} color="var(--ui-status-error)" />
+                          ) : (
+                            <Mic size={18} />
+                          )}
+                          <span>
+                            {media.micPreparing
+                              ? '마이크 연결 중'
+                              : media.mic
+                                ? '마이크 켜짐'
+                                : '마이크'}
+                          </span>
+                        </button>
                         <div className="audio-meter">
                           {Array.from({ length: 11 }, (_, i) => (
                             <i
@@ -780,9 +796,11 @@ export function App() {
                             />
                           ))}
                         </div>
-                        <span role="status" className="field-note">
-                          {media.micStatus}
-                        </span>
+                        <MicrophonePicker
+                          input={media.microphone}
+                          state={state}
+                          controlRef={micSelect}
+                        />
                         <button
                           className={
                             media.soundSharing &&
@@ -1246,13 +1264,15 @@ export function App() {
       )}
 
       {modal && draft && (
-        <SettingsDialog
-          state={state}
-          initial={draft}
-          initialTab={settingsTab}
-          onClose={() => setModal(false)}
-          onSaved={() => setModal(false)}
-        />
+        <MicrophoneContext.Provider value={media.microphone}>
+          <SettingsDialog
+            state={state}
+            initial={draft}
+            initialTab={settingsTab}
+            onClose={() => setModal(false)}
+            onSaved={() => setModal(false)}
+          />
+        </MicrophoneContext.Provider>
       )}
     </div>
   );

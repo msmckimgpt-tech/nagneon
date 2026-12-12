@@ -54,8 +54,7 @@ async function startStableStudio({ profile, start }) {
     service = await start(prior);
   } catch (error) {
     if (!prior || error.code !== 'EADDRINUSE') throw error;
-    // Never stop an unrelated listener. The saved microphone stays selected;
-    // if its origin-bound ID no longer resolves, the UI requires reselection.
+    // Leave the other listener and any older profile preferences untouched.
     service = await start(0);
   }
   const origin = new URL(service.url),
@@ -70,8 +69,7 @@ async function startStableStudio({ profile, start }) {
     )
       throw Error('앱의 로컬 연결 주소를 확인하지 못했습니다.');
     if (port !== prior) savePort(profile, port);
-    if (prior && port !== prior)
-      console.warn('앱의 로컬 연결 주소가 변경됐습니다. 저장된 마이크를 확인해주세요.');
+    if (prior && port !== prior) console.warn('앱의 로컬 연결 주소가 변경됐습니다.');
   } catch (error) {
     await service.close();
     throw error;
