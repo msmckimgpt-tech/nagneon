@@ -140,3 +140,82 @@ test('automatic retries are bounded across reconnects and user stop cannot react
     assert.equal(retry.fail(microphoneFailure(new DOMException('test', name)).retryable), true);
   }
 });
+
+test('stopped and timed-out input attempts never enumerate or request a fallback after settling', async () => {
+  for (const timeout of [false, true]) {
+    for (const phase of ['saved', 'unlabelled', 'enumeration', 'rematched', 'default']) {
+      const controller = new AbortController();
+      const gate = Promise.withResolvers();
+      const pending = deferred();
+      const calls = [];
+      const late = stream('late-input');
+      const missing = () => new DOMException('input gone', 'NotFoundError');
+      const hold = () => {
+        pending.resolve();
+        return gate.promise;
+      };
+      const mediaDevices = {
+        async getUserMedia({ audio }) {
+          const id = audio.deviceId?.exact || 'default';
+          calls.push(id);
+          if (id === 'saved') {
+            if (phase === 'saved' || phase === 'unlabelled') return hold();
+            throw missing();
+          }
+          if (id === phase) return hold();
+          return late;
+        },
+        async enumerateDevices() {
+          calls.push('enumeration');
+          if (phase === 'enumeration') return hold();
+          return phase === 'default' ? [] : [replacement];
+        },
+      };
+      const replacement = { kind: 'audioinput', label: 'Headset', deviceId: 'rematched' };
+      const attempt = acquireMicrophone({
+        signal: controller.signal,
+        deviceId: 'saved',
+        label: phase === 'unlabelled' ? '' : 'Headset',
+        timeoutMs: timeout ? 10 : 5000,
+        mediaDevices,
+      });
+      const rejected = assert.rejects(attempt, { name: timeout ? 'TimeoutError' : 'AbortError' });
+      await pending.promise;
+      const sent = [...calls];
+      if (!timeout) controller.abort();
+      await rejected;
+      if (phase === 'enumeration') gate.resolve([replacement]);
+      else if (phase === 'default') gate.resolve(late);
+      else gate.reject(missing());
+      await new Promise((done) => setImmediate(done));
+      assert.deepEqual(calls, sent, phase);
+      assert.equal(late.track.stops, phase === 'default' ? 1 : 0);
+    }
+  }
+});
+
+test('stop while resolving the device name releases the acquired track once', async () => {
+  const controller = new AbortController();
+  const pending = deferred();
+  const names = deferred();
+  const value = stream('default');
+  const attempt = acquireMicrophone({
+    signal: controller.signal,
+    deviceId: '',
+    mediaDevices: {
+      getUserMedia: async () => value,
+      enumerateDevices: () => {
+        pending.resolve();
+        return names.promise;
+      },
+    },
+  });
+  const rejected = assert.rejects(attempt, { name: 'AbortError' });
+  await pending.promise;
+  controller.abort();
+  await rejected;
+  assert.equal(value.track.stops, 1);
+  names.resolve([]);
+  await new Promise((done) => setImmediate(done));
+  assert.equal(value.track.stops, 1);
+});

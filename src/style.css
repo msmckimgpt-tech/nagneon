@@ -620,6 +620,24 @@ main {
 .control.active {
   color: var(--neon);
 }
+.stage-controls .mic-picker {
+  width: 9.5em;
+  min-width: 0;
+  padding: 3px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-control-text);
+  font-size: 11px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.stage-controls .mic-picker:focus-visible {
+  outline: 2px solid var(--neon);
+}
+.stage-controls .mic-picker option {
+  color: var(--ui-input-text);
+  background: var(--ui-input-background);
+}
 .audio-meter {
   display: flex;
   gap: 2px;

@@ -210,7 +210,11 @@ export async function startContinuousMicrophone(options: {
           value.close();
         }
       }
-      if (!stopped) throw new Error('마이크 입력 스트림이 종료되었습니다.');
+      if (!stopped) {
+        const error = new Error('마이크 입력 스트림이 종료되었습니다.');
+        error.name = 'NotFoundError';
+        throw error;
+      }
     } catch (error) {
       if (!stopped) options.onFailure(error instanceof Error ? error : new Error(String(error)));
     }

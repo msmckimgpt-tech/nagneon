@@ -112,7 +112,9 @@ app.whenReady().then(async () => {
       js(
         `(()=>{const p=document.querySelector('.chat-scroll'),e=Array.from(p.querySelectorAll('[data-message-id]')).find(e=>e.dataset.messageId===${JSON.stringify(id)});return e.getBoundingClientRect().top-p.getBoundingClientRect().top;})()`,
       );
-    await button('튜토리얼 건너뛰기');
+    await until("!!document.querySelector('.app-shell,.welcome-shell')");
+    if (await js("!!document.querySelector('.welcome-shell')")) await button('건너뛰기');
+    await until("!!document.querySelector('.app-shell')");
     await until("!!document.querySelector('.chat-scroll')");
     // The chat-only fixture has no scene input. Keep the renderer's unrelated
     // idle observation loop from invoking even the throwing provider stub.

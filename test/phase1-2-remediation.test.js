@@ -450,6 +450,10 @@ test('P3: studio-live-pipeline triggers automatic-moment fallback inside autonom
       ...defaults,
       mode: 'live',
       autoHighlights: true,
+      // The model names momo as the only supporter. Include every active viewer
+      // so the eligibility filter cannot discard the fixture at random.
+      lurkRatio: 0,
+      chatPace: 5,
       pointsEnabled: false,
       category: 'gaming',
       gameId: 'auto',
@@ -484,7 +488,11 @@ test('P3: studio-live-pipeline triggers automatic-moment fallback inside autonom
   clearInterval(studio.timer);
   t.after(() => studio.close());
   studio.start();
-  await studio.react({ image: 'data:image/jpeg;base64,abc' });
+  const reaction = t.mock.method(studio.provider, 'react');
+  const result = await studio.react({ image: 'data:image/jpeg;base64,abc' });
+  assert.equal(result.ok, true);
+  assert.equal(reaction.mock.callCount(), 1);
+  assert.ok(reaction.mock.calls[0].arguments[0].settings.personas.some((p) => p.id === 'momo'));
   const list = studio.clips.list();
   assert.equal(list.length, 1);
   assert.equal(list[0].source, 'automatic-moment');
