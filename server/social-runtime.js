@@ -7,6 +7,7 @@ import { socialContentHash, socialDiscussionHash, similarSocialText } from './so
 import { Persona, Observation } from './schema.js';
 import { communities, digest, SocialPreferencePatch } from './social-runtime-state.js';
 import { transcriptAnomaly } from './transcript-correction.js';
+import { projectStoredFact } from './stored-trend-fact.js';
 
 const normalize = (s) => s.normalize('NFKC').toLocaleLowerCase();
 const querySchema = z
@@ -137,6 +138,7 @@ export class SocialRuntime {
         : this.validSource(t.source)
           ? 'public-broadcast'
           : 'historical',
+      ...(t.trendFact && projectStoredFact(t.trendFact, this.s.now())),
       bookmarked: this.data().preferences.bookmarks.includes(t.id),
       comments: (t.comments || []).map((c) => ({
         ...c,

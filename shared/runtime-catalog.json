@@ -7,8 +7,8 @@
       "requires": [
         "app"
       ],
-      "contentId": "c78c41b74d52471c634da450f829bd89e7616e1698e54184f9d2dbab0a9dbea9",
-      "bytes": 265798443,
+      "contentId": "c10b0cfee594149ddd139b8b2161e5a38fa326cc4dc51cb810f7587197fe9b3b",
+      "bytes": 278199117,
       "files": [
         {
           "path": "resources/speech/licenses/whisper/LICENSE",
@@ -311,184 +311,174 @@
           "sha256": "f0c3d5aeb42af2db46bd5db571277af2b32da396e1c49d3e8bd0aea576a0e46b"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/DELVEWHEEL",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/DELVEWHEEL",
           "bytes": 434,
-          "sha256": "6d5497e1c1f3801d70a6b64498f582486a72ada94fc133fe547aa49462a78433"
+          "sha256": "7bc217834d920c6c957cbe9b5a46ff0241c0bfa4ce4bc38dd3d8f37dda225670"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/INSTALLER",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/INSTALLER",
           "bytes": 4,
           "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/METADATA",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/METADATA",
           "bytes": 5131,
-          "sha256": "120ce4f0236916079ffdf92e01ae9e02cd5b8c7617cbee93b224d90e2f6435e3"
+          "sha256": "b5fc0dac689efb1e826e7db0c4e43c3b13c30541ce2cf72eccef7ce9c0e9e528"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/RECORD",
-          "bytes": 20662,
-          "sha256": "ced66514c9e45173c653ff4b1b2b435cf17f0593238113e65818690bd2d4330d"
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/RECORD",
+          "bytes": 20412,
+          "sha256": "7fa998f3342ab5c1fb695a5ab322a02c13d313e5cda36a3db5d493ba7bbb1e52"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/REQUESTED",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/REQUESTED",
           "bytes": 0,
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/WHEEL",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/WHEEL",
           "bytes": 100,
-          "sha256": "c1a6b54e329c129c415007d388e7d09bb530e8e9f7b95bde5d07387b1bb89ede"
+          "sha256": "0d1217bd0c48e4d031d6b1982a6f50e6951e44b86daaba83ac0992f762322605"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/entry_points.txt",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/entry_points.txt",
           "bytes": 42,
           "sha256": "dd731d337d2287aef79cb4915730ec1cb066198365b7bc10d71c96f31a070338"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/licenses/AUTHORS.py",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/licenses/AUTHORS.py",
           "bytes": 5740,
           "sha256": "c7e6e5e0224b564d3df577fe9057fb86da3e1baf0d96f03cfd0325825e9b12a7"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/licenses/AUTHORS.rst",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/licenses/AUTHORS.rst",
           "bytes": 6125,
           "sha256": "72d1011120cc21e6c668e880c187534e84ad775b5b4485f3f3848065e474d83f"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/licenses/LICENSE.txt",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/licenses/LICENSE.txt",
           "bytes": 1528,
           "sha256": "f32ebcb6007dcc05eea369b3820e6391b0a7ef1ed763f30f1aca15dfdbacbe96"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av-18.1.0.dist-info/top_level.txt",
+          "path": "resources/speech/python/Lib/site-packages/av-18.1.1.dist-info/top_level.txt",
           "bytes": 3,
           "sha256": "4ee405facb6f14737c8a57ebdfa72da9ceff311e483a152aad1d22ea2e60351f"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/avcodec-62-984de33114b7fa384296817dec999c9d.dll",
-          "bytes": 19266048,
-          "sha256": "777704d8914bb99e5d78f3a0e7424031b5376621f2e7c60e83b84e77fcc7e2d7"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/avcodec-62-3968f151a059cd106db0fa5df83ee9c5.dll",
+          "bytes": 19565568,
+          "sha256": "6414cb870eb65ac89e0d693f1fa2c952a516614318c8cb2d7cb5d8e7f78b035c"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/avdevice-62-bf7a3ffbb6a4b577f24a39ea98a958d5.dll",
-          "bytes": 155648,
-          "sha256": "f97c1c7539fddbf5d713c0904bb4340f9000705bdb2d950338f6b39dba20cb3a"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/avdevice-62-e32814562506b879435a05b58c7860ad.dll",
+          "bytes": 151552,
+          "sha256": "7abb9601aa177b274b1a040294bd8761b1d77d62736bd7a45ee04efe837e6ab4"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/avfilter-11-aef80fc767dc77e0319469b5bdcdf998.dll",
-          "bytes": 5890560,
-          "sha256": "26e5bd7b01ad8874db7842c03f4ee0fa1466f1192f2f245c1cdccc8acb81ebd2"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/avfilter-11-9c7ecb3d4be13acc4f7fa5196a467f34.dll",
+          "bytes": 5919232,
+          "sha256": "6d791842fc78a8ef6f5a03d84be72608abd181f7f5eaae96037bdb5c29caea6d"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/avformat-62-b6d6bb16ff0b7753371e2d0b285c9dc0.dll",
-          "bytes": 2845184,
-          "sha256": "a3494c5304c387518e0d5136ed9bf5e5fc1a3b227ce3f380357149ee09717ff2"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/avformat-62-22391b245d9d73c9f6c9d0ed93f91a5d.dll",
+          "bytes": 2844672,
+          "sha256": "0f8d95342c6344370b5e05e207be7d86b065bb3cadb8999bfc251897cfa00444"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/avutil-60-cc1777f859dcfd98b8019bdf459e774e.dll",
-          "bytes": 1145856,
-          "sha256": "ff4aae43357698825fa5392764d3b680e36c1846b75677bdbf313d8c141ece6d"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/avutil-60-3faf8cf78d977c7108b333624c9d7005.dll",
+          "bytes": 1144832,
+          "sha256": "3980ac8bb6525f84deedf33eb62bfb86ace098bb0a098e5bfdda8bd53a575039"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libSvtAv1Enc-c4dd99c98ddcdb013e820dbd68a30e26.dll",
-          "bytes": 7673344,
-          "sha256": "c4dd99c98ddcdb013e820dbd68a30e26472894f1d788e2862376e0404542f045"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libSvtAv1Enc-9bd435a6d6133f682d86ef79e543d018.dll",
+          "bytes": 8163328,
+          "sha256": "9bd435a6d6133f682d86ef79e543d01827dd7f2b22e7194a6a7964417b64de20"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libdav1d-959ebc1340f7dfcbcf8e299a26281738.dll",
-          "bytes": 2139136,
-          "sha256": "959ebc1340f7dfcbcf8e299a26281738d73b53c2da0a3ceb1a1df80ac0c41b4b"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libdav1d-1c807b8cc7478c0ac300481f269f7672.dll",
+          "bytes": 2199040,
+          "sha256": "1c807b8cc7478c0ac300481f269f7672ee5b33f4fa4603243296819bdaf4ef84"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libgcc_s_seh-1-4c0a762e4178b574f72d1ef1f8bb5fc9.dll",
-          "bytes": 150016,
-          "sha256": "99a25df00a49a5e1ff131533416faa8d4686dd09a9a800633bc56ce93f69b5a6"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libgcc_s_seh-1-6083994dcadf2c4fa1fdb38fce22ada9.dll",
+          "bytes": 147968,
+          "sha256": "beb6c96c8eda26e153975cf2b6f148d6a330eff944b8abab565c88d6fcd1360b"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libiconv-2-6ce5f4ff92ada49d6f23a8e413455502.dll",
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libiconv-2-c84749d046d425be7d11ad9e64cac941.dll",
           "bytes": 1141248,
-          "sha256": "6ce5f4ff92ada49d6f23a8e4134555028a60cbf22ac4bb5ac78b12a2727676ec"
+          "sha256": "c84749d046d425be7d11ad9e64cac941901a168473be9163a79107685071cd34"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libmp3lame-0-da02696cc34a9bbc1d1d4f67a85cfbef.dll",
-          "bytes": 425472,
-          "sha256": "da02696cc34a9bbc1d1d4f67a85cfbef40a699da443aadb03551d960d2909ea7"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libopus-0-fd93589beb88f4dfcd0e011d5bb9c995.dll",
+          "bytes": 481280,
+          "sha256": "fd93589beb88f4dfcd0e011d5bb9c9955d0cd8ff234f11f12e7d84b4ab5f7a0e"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libopencore-amrnb-0-b8933128305cd084d40426d0d2c0d9ef.dll",
-          "bytes": 180224,
-          "sha256": "b8933128305cd084d40426d0d2c0d9ef8c9a52b10a383aac7ec24fed03f499ad"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libsharpyuv-4ed534baaa997ebe21e644af88d5bc3b.dll",
+          "bytes": 49152,
+          "sha256": "4ed534baaa997ebe21e644af88d5bc3b936803e61402021a5170cfdf4a64c893"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libopencore-amrwb-0-49da3acfc50704f92538d74aca03c3b8.dll",
-          "bytes": 96256,
-          "sha256": "49da3acfc50704f92538d74aca03c3b838195ae4de88be98667e869c2aba0477"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libstdc++-6-3bf32521451813567bfc5bf1efa9b679.dll",
+          "bytes": 2652672,
+          "sha256": "628005d8042c3fe379e65348ccca709f5a5e6a18643bfed83ec8318785709852"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libopus-0-4369edc456631a3cc933d7918747e5d2.dll",
-          "bytes": 482816,
-          "sha256": "4369edc456631a3cc933d7918747e5d2d111056dbc8a85b01330b5a53c062d44"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libvmaf-83c83b8809d102216687600a888972ea.dll",
+          "bytes": 1638400,
+          "sha256": "00653f997403d94755d04c218806943974f14bf21c23b9a438da47149bf2ee8c"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libsharpyuv-8b869e30854bf3db317a2a93d0782c3d.dll",
-          "bytes": 51712,
-          "sha256": "8b869e30854bf3db317a2a93d0782c3df2e9a03d1360320815257f0cbd306c63"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libvpl-d7014419bc6ae95289a3266244cbb044.dll",
+          "bytes": 442880,
+          "sha256": "6b25f814fbbea13a3daec4be665849e5281c36fb5d6b3249eb827d08302796c2"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libstdc++-6-2d5c346d47ad531ef9f5185db0e8cef3.dll",
-          "bytes": 2660352,
-          "sha256": "80c66b5220c554aa61b72cce0e9322547d111f81179792dde4d9a645255d0e5a"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libvpx-1-38819e9ecbcee0c29c32bf28cdb995b5.dll",
+          "bytes": 2580992,
+          "sha256": "4827506ca9ff210eb1f2f89c7099ee9a01717152901fbad5d73fcac7ab0ca752"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libvpl-969a52d626b0390fc34f6a4fb0b08d7e.dll",
-          "bytes": 444416,
-          "sha256": "96a2ee0b9d4645791485f0f897fd4ea4d77f324e11918dbc10466fc949f7dca4"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libwebp-e97665c2a4269b8b116e6b8db2d14799.dll",
+          "bytes": 755200,
+          "sha256": "20aec98737986f8c9c5f2a5e9e35e8bd33e74c5819aa3b9634b295c7dda95f40"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libvpx-1-d869f8b2cb42d58b35545ffbfb0f7509.dll",
-          "bytes": 2600960,
-          "sha256": "e0be857ba4f86709addb42c5e81fef2f565faf52c13fdb982f393ff74d92a0ca"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libwebpmux-0d76492fee1fdab7c249009fbbf87b6d.dll",
+          "bytes": 75264,
+          "sha256": "f7196a29010613f262c05472c7dc54d1eb5fc6ddd37d5c4cb0ce47bcb9a3c95b"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libwebp-4bf4e57964c7a01c09ce39470d6b67ca.dll",
-          "bytes": 759296,
-          "sha256": "5f044e8cf8d0347fdd4d5fff197a64c20b9e2356ee1dd84c11a19638fd9901eb"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libwinpthread-1-1c59a50ba41b2b2cc0b108fc0e7ce6e7.dll",
+          "bytes": 62976,
+          "sha256": "1c59a50ba41b2b2cc0b108fc0e7ce6e764dd64545928f3baec9352e8c9d740dd"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libwebpmux-9cf6581f8709616d9591befbb1a2264b.dll",
-          "bytes": 78336,
-          "sha256": "8394a4928195acdde4d7a5c3cc1f11b581890d061ca4b25ac35c8745376d06ae"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libx264-165-fa4704cd96c1cfad651b35f85fcc2ee4.dll",
+          "bytes": 2264576,
+          "sha256": "fa4704cd96c1cfad651b35f85fcc2ee4b257e553b5c93eaafac76811dde3a3cb"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libwinpthread-1-02332fab016bf884a2a7a7b2ece22ffe.dll",
-          "bytes": 62464,
-          "sha256": "02332fab016bf884a2a7a7b2ece22ffe1dea58d56609f913026c22697dd950bc"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/libx265-02d87303439643618a5478d59627aaf7.dll",
+          "bytes": 22466048,
+          "sha256": "2ce62983a28aed6e3473c807a80260735f3674355c5d5bad00c0e00a1bf3c6c2"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libx264-165-f3a909470ddc2d85ed21eda3d0fb7954.dll",
-          "bytes": 2267648,
-          "sha256": "f3a909470ddc2d85ed21eda3d0fb795404382727c59efa502e3b71cb5ef1aebc"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/swresample-6-dafffe121c7f8dfadcb2c37ccd9b74e3.dll",
+          "bytes": 177664,
+          "sha256": "9b924b4bd73075244d7d8c0fd229516ffd04bb04990f04e3cc1d44b8110bfdd2"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/libx265-efe48a158520a59ef99c0a0b3eb835ae.dll",
-          "bytes": 12746240,
-          "sha256": "57b1a6cad779aa841985cbdc22539802dd0c15f5832f1783bf38e72e09929f60"
+          "path": "resources/speech/python/Lib/site-packages/av.libs/swscale-9-d889bf47e631d9b74975bb81ffdb8e3c.dll",
+          "bytes": 2024448,
+          "sha256": "b8d4a18c3615802554e675bebe97f859a761a443148f9721aba4ffea75e85934"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/swresample-6-0158536d5c4197d7d623445553ce9472.dll",
-          "bytes": 180736,
-          "sha256": "44b6c43045b783970832cd5cac9b3a7250a79476ca34cf90c98f02428749c8b0"
-        },
-        {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/swscale-9-0c9886c118598c54e159ef2267ff99f3.dll",
-          "bytes": 2022912,
-          "sha256": "134b9ba046e46a4391a63d391635a0fc2ba12769295ffc0ffd9b2e78f1376472"
-        },
-        {
-          "path": "resources/speech/python/Lib/site-packages/av.libs/zlib1-79e0c4f9db71cb511398c504b832d395.dll",
+          "path": "resources/speech/python/Lib/site-packages/av.libs/zlib1-b707f9beca0a740c87bad98fe93d6b8a.dll",
           "bytes": 126464,
-          "sha256": "79e0c4f9db71cb511398c504b832d395ba0fdee530f98efd1f861dd96de2ceb2"
+          "sha256": "b707f9beca0a740c87bad98fe93d6b8a156242e93b7f10cdfb4f692d2874c168"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/__init__.pxd",
@@ -498,7 +488,7 @@
         {
           "path": "resources/speech/python/Lib/site-packages/av/__init__.py",
           "bytes": 2678,
-          "sha256": "81437f0d2a56cd6242b24fe699d0b384854b5577e95a58e2ba28f4819e49aaf0"
+          "sha256": "3374ec532a1d7b1bab200ede57992fffbdad9bea0f2f47f3e3a2fa859b9160be"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/__main__.py",
@@ -518,7 +508,7 @@
         {
           "path": "resources/speech/python/Lib/site-packages/av/_core.pyd",
           "bytes": 29184,
-          "sha256": "25d669349bb0f9763b00c9e9fabc2028657e6c1bfc61fcc2e50beca0903f1788"
+          "sha256": "dbc5409611f8a6df34b595a825ecc1aa90bee6ec04e8de8d8c12b1b8ec2b3cff"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/_core.pyi",
@@ -528,7 +518,7 @@
         {
           "path": "resources/speech/python/Lib/site-packages/av/about.py",
           "bytes": 24,
-          "sha256": "fcba6d4513f338797fb2ef2988e07eb6e97ae85eace96a14f30b4c2004d88444"
+          "sha256": "29e49c1935a79314d507ea9bf8820bdd40c540547444058b235e6214e78b0bd0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/__init__.pxd",
@@ -552,13 +542,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/codeccontext.py",
-          "bytes": 3267,
-          "sha256": "c9cb28c8a2c902a704adc1682bc0aa748a09ec4945603f7a85fff4769adfbdf0"
+          "bytes": 3489,
+          "sha256": "e746b560e7ab4300825dbd095a00365c959c5d4467b395056e18a769f6f2c00c"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/codeccontext.pyd",
-          "bytes": 39936,
-          "sha256": "21071a8d7c7e70371a70d6576bfe6d2a60a27fb296ff290249d027d6f1ad8f61"
+          "bytes": 40960,
+          "sha256": "5da56f5bc6b49d9436ded1843cf7c95c8c0b4c5dbe213ad8a0bd359e3f5f585b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/codeccontext.pyi",
@@ -572,13 +562,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/fifo.py",
-          "bytes": 7419,
-          "sha256": "4c3c0f75c6f047f11dab297371752f81bd26167e88929c24809d0ea993202b29"
+          "bytes": 7597,
+          "sha256": "7d5f96e3aa0fb156750fd5ea6ca810b6f68dd0d0631423ffb1ec70986dc4cc25"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/fifo.pyd",
-          "bytes": 50176,
-          "sha256": "1872c6a588dbdefd603eb0a43796693b45073669913502fb4bc9193ca196f2a1"
+          "bytes": 49152,
+          "sha256": "c1e8d09f9617bdca08f771281309b6fce6135478687c2bcb8c248d78b505aec8"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/fifo.pyi",
@@ -597,8 +587,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/format.pyd",
-          "bytes": 33792,
-          "sha256": "c19acceccba205853ab1e7dae81782a6ce8cf92d1216d79431ee652ce07d4061"
+          "bytes": 35840,
+          "sha256": "38c2b1b655ec8985e2dc972573d9f8a122553b5723052dd56b20b4ba2889b8c7"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/format.pyi",
@@ -612,13 +602,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/frame.py",
-          "bytes": 6307,
-          "sha256": "e8496db4b3e196c56ca703217009a22c7d6bf7e5a5abde4b429e8c44e3033cdf"
+          "bytes": 6550,
+          "sha256": "ae424d237213e6e64a73028b32f8279a0cb17bcde220682080b53e4122b760b7"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/frame.pyd",
-          "bytes": 58880,
-          "sha256": "f80a1a55e01577074cf4f092e486f1fdd7be96e75d85bdc239ec369affd142ee"
+          "bytes": 60928,
+          "sha256": "18f02265005795ee50892e81626c2d2363fd3e28596ad055d9c4ffeb311548fc"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/frame.pyi",
@@ -632,13 +622,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/layout.py",
-          "bytes": 3336,
-          "sha256": "290759887935e4a6f120ca3877740e2d2f4383e7644745bf7aaa48d0ca2a4336"
+          "bytes": 3630,
+          "sha256": "97b5e0c10289e45983624fb09d8318fa3a2472af4394c6a85c4e371f59c12d0d"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/layout.pyd",
-          "bytes": 49664,
-          "sha256": "6dcd2f5a1f7e8b658d395438600352971cde9ee91de87d3f4d71f546ef8edae2"
+          "bytes": 53760,
+          "sha256": "4b0d2c9e1cc008ec10a9a615ce0591f679d63a83f515c00deed88b04efb37a15"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/layout.pyi",
@@ -652,13 +642,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/plane.py",
-          "bytes": 435,
-          "sha256": "1be93ef3c31776ddd15c9e1e007c914cead5904c2aeedce2a6687c295aaa7b86"
+          "bytes": 689,
+          "sha256": "efcf96cf659278eefbf256b30cc29be2abfcd0b5d87a3396050aa2d846799c62"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/plane.pyd",
-          "bytes": 35328,
-          "sha256": "2492c6966023e671276eeeed9afa9680da02e14e8e2508cd6db41e45c84ed16a"
+          "bytes": 36864,
+          "sha256": "e6da675ac9802a94db7b34af04ccd6769f552a2f2a253b00b8a2087934504a3e"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/plane.pyi",
@@ -667,23 +657,23 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/resampler.pxd",
-          "bytes": 540,
-          "sha256": "3ff237aa73d740b4f594144d8f570d6440b218a69048be3bd0a10fb78f1a99d5"
+          "bytes": 571,
+          "sha256": "f202d5e64b73843ae157b687b09b5dcfcf1025a031c9f601f6f58bf7b823bbea"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/resampler.py",
-          "bytes": 5157,
-          "sha256": "8ee56c56832e8de3ae8ab479cbee36c8cb395964a12d192caa150b2e6e3b6118"
+          "bytes": 5526,
+          "sha256": "8d4294b59f304f6d011560bf5652c18262bc2c953dbcdee476c5d49189bdff19"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/resampler.pyd",
-          "bytes": 53760,
-          "sha256": "bef8646dec1270e2aa094b83811224bed9fda2b5d5afe51d2ebb28f0ec0a3f49"
+          "bytes": 57856,
+          "sha256": "0758e45edae5c9f968881fb8159f7b607909be0553b4decc0efaf1c566fa7338"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/resampler.pyi",
-          "bytes": 664,
-          "sha256": "43a17a39884ebf775214aaa095416194a921f9b617ceb54afd4024d36c386d14"
+          "bytes": 719,
+          "sha256": "ee46676083d7fc8ca5cf823654d92e51afac86b7811f31eeacd0812bfdb67a06"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/stream.pxd",
@@ -692,13 +682,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/stream.py",
-          "bytes": 1832,
-          "sha256": "39c1abdadd7c264b47a4cb567f1972eb5549f2a99a967339bc918014a1de43d8"
+          "bytes": 1992,
+          "sha256": "c2d7df051cec909fed0a08bea4d995b4df49d8bf7e92f40b2fa80f1fc6ea8fc5"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/stream.pyd",
-          "bytes": 40960,
-          "sha256": "ee2756d1851388e6ae5a9e0b053122a601ced785aaa3f7017b0c9df7491b057e"
+          "bytes": 40448,
+          "sha256": "5d643047a6a327613a4b082b02896df319aabb41e10fbb8785a6eb448c17b926"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/audio/stream.pyi",
@@ -712,13 +702,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/bitstream.py",
-          "bytes": 4463,
-          "sha256": "8f9809f9dfaf48154a26461f2e4c8ab5ffed063d9bd0fb00f87def29112fc3b4"
+          "bytes": 4545,
+          "sha256": "50bad70b4973122b176b751f5fdfd8ef5a14d89c844af207fce7eb3fa77d47d5"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/bitstream.pyd",
           "bytes": 38400,
-          "sha256": "3277f0f5abd59e71826f07de264dab001a1bc0b6f7b95cacb65fcac54896d90a"
+          "sha256": "4727a743d08d2e604bec257871654884ed609ffa7033040b5624037fdcaf1564"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/bitstream.pyi",
@@ -732,13 +722,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/buffer.py",
-          "bytes": 3000,
-          "sha256": "696d147e03eded1c44c79e2a8c799e9299a44c304c191a49ad7424a85e2ba280"
+          "bytes": 3678,
+          "sha256": "a7d60be37e9707dfb2b2889d04fb50ae7def12669311796fe8ba06fce498916a"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/buffer.pyd",
           "bytes": 41984,
-          "sha256": "c0b70eccfa773196c7b7f3feecaa6f5c3b111a42099e2421166d656084d09015"
+          "sha256": "688654bb1e9b2cf7990d3a4ecae6e5bd0fc98526de54a5622e2cb7f57a485de0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/buffer.pyi",
@@ -767,8 +757,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/codec.pyd",
-          "bytes": 68608,
-          "sha256": "4353e90e3bda30e2000583aca39cbd2aa1b8a1174ac80c2b7dedc1ac5ec3b443"
+          "bytes": 71168,
+          "sha256": "41336a755ff7e6bb07d1909f4e0744f041466629a2f2626d374cb59dc8699c6e"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/codec.pyi",
@@ -777,18 +767,18 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/context.pxd",
-          "bytes": 2686,
-          "sha256": "a405c5d84f3919e336f6506a201c9c2eab4ba9074c1c961c1ebdab566ee0b3df"
+          "bytes": 2515,
+          "sha256": "06b10198ce03fc93896ebca761202d2c9c867ee9285a5e5cf0351ce0b2f5bb0b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/context.py",
-          "bytes": 34842,
-          "sha256": "3139b8a36cbb6ba124a93dcaf189b9dd3e55af9c25d564cbec6f5522035cc60d"
+          "bytes": 36964,
+          "sha256": "3e88ade7aef61c06152d3e0bb22b22de54ea04b7297e3ee4e34d0e7372283c19"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/context.pyd",
-          "bytes": 122880,
-          "sha256": "50f66dc7cdd992be51c159134c5f469beb76a4d3a114c514b51e3a8fe19577a3"
+          "bytes": 125952,
+          "sha256": "96f5f2dafd25022b2fd8bec48da1b7af79456fc3e114015b27251f871f0666ac"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/context.pyi",
@@ -802,18 +792,18 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/hwaccel.py",
-          "bytes": 8030,
-          "sha256": "80053440ca84970fb8d93551cdaf07da084fa2eb3309f370511dcbd7562110ee"
+          "bytes": 8319,
+          "sha256": "f3545e70272d3df3fb2be543c680bc19d1f6f499a913be5f621f6ad87f2140a3"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/hwaccel.pyd",
-          "bytes": 61952,
-          "sha256": "d74b0048b9277cc84837f26d39087a29c483c26c0ba15c39c75258d2ec8b95da"
+          "bytes": 66048,
+          "sha256": "94440f2527b1cd1b869e7cfb19076a33cd80e88ccd5759c962db1a3741338333"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/codec/hwaccel.pyi",
-          "bytes": 1585,
-          "sha256": "d94b9e97f084fc24832200e1598450bcdcb0d4ad5494170b7568ca4736a757e2"
+          "bytes": 1601,
+          "sha256": "8cdb1e1eaea27442f0e7e3435fca19d45281ce9e134f85a8599ff0501307a71a"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/__init__.pxd",
@@ -837,13 +827,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/core.py",
-          "bytes": 22951,
-          "sha256": "fa5196f96c6202b2459d294a2ac63ba5a2c7daf91eb52d0810b9b366a986f0fa"
+          "bytes": 23622,
+          "sha256": "4b372cd19762617a15965c7c2ae7956ec0ab900471c02bae95c959c9e22b4d42"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/core.pyd",
-          "bytes": 96256,
-          "sha256": "93547e184b60efdbda531b0aabd47a2ae4881a05d4db6d3c6ba45e92e051cd32"
+          "bytes": 99840,
+          "sha256": "5913890404acf11b086c39a57d3bb54f229212f781865ce1cd6423f211273757"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/core.pyi",
@@ -857,18 +847,18 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/input.py",
-          "bytes": 12889,
-          "sha256": "b9d82f8c0880c9fa9100ed2b3d4fc08e20c3f51c0773ba58016fbc864180ac97"
+          "bytes": 14730,
+          "sha256": "06a6aa165417be975ffded627ddbd3fea062e26f9e2632b929b7a6121e0ba952"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/input.pyd",
-          "bytes": 74240,
-          "sha256": "c3bdfae2d75b08b78fdd36159ae74e48ad7cd8bbd627bca005033ab4f6404643"
+          "bytes": 75776,
+          "sha256": "05fb65443e1fe23268535512a4d8b75ff96ebd2f885253a825766bd09d46104c"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/input.pyi",
-          "bytes": 3189,
-          "sha256": "f5a135e6a7e07139a89bf8100a75f0e280a90307530f7194269b0edcd14666e7"
+          "bytes": 3196,
+          "sha256": "774cb6de3395102b28ab6360c59b7a76c12ed9e7b862d72e0163ead121802175"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/output.pxd",
@@ -877,13 +867,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/output.py",
-          "bytes": 28937,
-          "sha256": "2cd60ea15a73d68ece0b659aa251499d2ace598f9468c59a68d801c4b7307951"
+          "bytes": 31247,
+          "sha256": "9aac365eb6a24357cef3e5ac6e444d30a7a0f960a13cc1e118f757a52896bd3b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/output.pyd",
-          "bytes": 90112,
-          "sha256": "c85278fa35483b70d94af5276ca9ec90cf5276bc3970c6537951354673a9abdc"
+          "bytes": 92672,
+          "sha256": "2a550b593d637051de6bd72b5dde072f3994528fb42ae6fd9f4c2361650f5c8e"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/output.pyi",
@@ -897,13 +887,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/pyio.py",
-          "bytes": 6545,
-          "sha256": "1ac05e739decb1dadb5f5774320fb14eacd74bcae0f79475fcaec57b4fcf1486"
+          "bytes": 7306,
+          "sha256": "6c6ddbfa65786883da5ab4e990517d5ce9080019938e8bcc69fd4a745e4fed8d"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/pyio.pyd",
-          "bytes": 38400,
-          "sha256": "26b9e5f6a63328fe4c35fb1b7c0cc2654af865fdab14ced2550dcc3fb56183e1"
+          "bytes": 45056,
+          "sha256": "b74ddfc2cacd37876d2fa880a8d2f57ce2ca9a299194dfc98f42c4a1c4521520"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/streams.pxd",
@@ -912,13 +902,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/streams.py",
-          "bytes": 5499,
-          "sha256": "904d6433e82401d7d44b734feafbc78b38ae4e7b93b204efd04ff854ea58399b"
+          "bytes": 5546,
+          "sha256": "26f462be711f71c74c63c877e4ef7f151e4fd3e78b482d6b2b4f1ae0406995a0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/streams.pyd",
           "bytes": 72192,
-          "sha256": "ed0e2d8927a75aed0553b2729523647275db1dfab7a69ad25fd1b6a6dd13f066"
+          "sha256": "c02b43f1a5845f8e9777767d3892da223547bb292eef4a741eb60327a3fd4fc7"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/container/streams.pyi",
@@ -932,13 +922,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/device.py",
-          "bytes": 6521,
-          "sha256": "7244e0dd25ef3d2cd6f0a5fb8c741223123e028901e3537b92a5f5189cd61f69"
+          "bytes": 6701,
+          "sha256": "265a3c593228b95ddbe526808cfe5edd30c6dadf3833c1f680a07ff7d4cee1ab"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/device.pyd",
-          "bytes": 57856,
-          "sha256": "eb542faf9c13d3312539f0a8645af5b86c7104b062f9717f786cd7a52f25f768"
+          "bytes": 59392,
+          "sha256": "ec524bb07237e451ede6330883b0876595bc2134fed17a81d0b342419e049ff5"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/device.pyi",
@@ -952,18 +942,18 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/dictionary.py",
-          "bytes": 2377,
-          "sha256": "6472e6b3d4d0dcfdba07a1f19a4cd5df0b58edfad29ad2c7c65e43e896c83d54"
+          "bytes": 2583,
+          "sha256": "af3248645933a5d342d9728d44a5f1cdd4caf60c2e6e98df19e78302c3f77bcf"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/dictionary.pyd",
-          "bytes": 56832,
-          "sha256": "21a513157b6ae517bf45af01a54b9e0f5af63b2fd5333bebd0db351141595068"
+          "bytes": 42496,
+          "sha256": "07f082f3f35464931d6ec1529e681b1fb45eb945f1554eedf66e11ce67fb7b6b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/dictionary.pyi",
-          "bytes": 632,
-          "sha256": "1b2467d09f7cc06a3a1e39cfd2f38f6e74ee741040c6e165daa891f0bdc865cf"
+          "bytes": 763,
+          "sha256": "e10e09bc10a667720d49317761a9a21d507a2888657b4c5c3b9f5a1cb9c4e0d9"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/error.pxd",
@@ -977,8 +967,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/error.pyd",
-          "bytes": 94208,
-          "sha256": "b03d2bedd87a40f12d712d791ebcaced177d1126bb1356c0c19c26e2d3c20429"
+          "bytes": 97280,
+          "sha256": "72dd9ddcacca1721e142855071a22de831de4a6e2fc8b64e3636d7581a81c064"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/error.pyi",
@@ -1002,38 +992,38 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/context.pxd",
-          "bytes": 431,
-          "sha256": "76e1de5ac16461846770bbe19cedf92618e7b8331fbf2f4971b50d8c7a2c11d0"
+          "bytes": 378,
+          "sha256": "94bc338c5984846c4016649b439085925afc022e2b062216c20d8bf48357eebe"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/context.py",
-          "bytes": 6595,
-          "sha256": "28cc3159a5eab8436997d64fa0e636695c2ef77005c7cb830034a7314ca94de4"
+          "bytes": 6841,
+          "sha256": "a3f46a54dd859e87f1d66373b985664cfdec82525809ce739ddd51d7229c87f0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/context.pyd",
           "bytes": 135168,
-          "sha256": "d2c077b9c29ce268d5fa3a526052a4e135a96cbecb69c0fc261cab14a1bb957b"
+          "sha256": "3d81550b7801676657ffd5cdc7473a94f0bde81f912b4fdc62426cc31eff1d23"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/context.pyi",
-          "bytes": 576,
-          "sha256": "13f33bb0b8a923f2128f5cd36c5e884972c669bd4a23ee32b83de371c2b32df8"
+          "bytes": 770,
+          "sha256": "0625981f63a7ed570af061e8c723a75a917bc304c7a321e2a80ed37e158692e6"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/filter.pxd",
-          "bytes": 185,
-          "sha256": "de343c7cb3e4c85c244e69c60576a0a991b9e0f9e51ce87ce8ac7fe9145934ff"
+          "bytes": 134,
+          "sha256": "af02f6cc6addec024bab3f2ea58d06b420bdb08752e273e05142640c1ecaca86"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/filter.py",
-          "bytes": 1706,
-          "sha256": "a50b9a005e31e9ad1951540a94200c24944bea9f54326a32a76aae9f950e4f63"
+          "bytes": 1553,
+          "sha256": "66e093508450b2918604d29cc586cb02fa2c1a2a42681e505a28f1559d97ac22"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/filter.pyd",
-          "bytes": 32256,
-          "sha256": "1d51964274998bb5b503937e2de9975d60e5198125ef7836957fa47ea458b26a"
+          "bytes": 33280,
+          "sha256": "bf2e280e6ea0d4a12a5eabc6cd887ddf65556f60d16d0e4f4192cef75de35dab"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/filter.pyi",
@@ -1047,38 +1037,38 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/graph.py",
-          "bytes": 10884,
-          "sha256": "271f68d3481d5f42ccfa84a5441e9c026d08cf4ae96b9b3819d490f73073266e"
+          "bytes": 11124,
+          "sha256": "9de698701ce051e91fdb9217ba3e79a81da2ae5e63c27454466b980be55361d0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/graph.pyd",
-          "bytes": 74752,
-          "sha256": "d9ea2a3aa35cac97f5e385cb0bb47e5e25be2f18ec9dbeef15ab3bef7fbe09d6"
+          "bytes": 77312,
+          "sha256": "003d79a2b0e0aead11b5aecf29dae23c35401953138a24af53e911c8e8f7b8a2"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/graph.pyi",
-          "bytes": 1753,
-          "sha256": "5fb8a28cab77ddf5192ec0e6bef285e7e49b5ab83ef83ee758dc1e87b9a3803e"
+          "bytes": 1759,
+          "sha256": "63662de144eddf7de4a4f729205ce3dbf32e7ebcbf6924b4ffda00999c38e23a"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/link.pxd",
-          "bytes": 818,
-          "sha256": "319cba80954a118a16f87313f0709ad8c38ae15014085c75f520106e0cc0a31b"
+          "bytes": 694,
+          "sha256": "c31ecda8869498980f872e7e6b16a2582456ff944bc88e6ae044b940c7c0e52f"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/link.py",
-          "bytes": 4700,
-          "sha256": "a4d04f964bcd24324b714bdb116a09f9de9498a28b75ec4151f7413d5f5ff7d7"
+          "bytes": 5538,
+          "sha256": "8d13a5bfce2d099b9e8bae4532cd36ce7b5eccd12b55cb3f043be4e31fa32793"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/link.pyd",
-          "bytes": 47104,
-          "sha256": "c1d8626838d424e2c81e69ab5f1298dcf317277257ade1f281b551bd547b1aa1"
+          "bytes": 49664,
+          "sha256": "11bc1fefbc06d7837e3f603c933d179e04a83a7aef958de58d92a27f7e5bb931"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/link.pyi",
-          "bytes": 29,
-          "sha256": "94c7267d9afa4f1755d3f675824feec50ab329071438a38108b84e8c9df95966"
+          "bytes": 816,
+          "sha256": "f2cca72ee7b6fb763ebaa5ada8eaf96395aeadc48b3a43b1abe4f738b08fe5cf"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/loudnorm.pxd",
@@ -1087,13 +1077,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/loudnorm.py",
-          "bytes": 1487,
-          "sha256": "36cecbe9c673e939b70d4a453520d6a8b837e2a26849b408c459dd8f68fa5dc9"
+          "bytes": 1464,
+          "sha256": "4659b2003c31840f955483b653297371eea1c55adc51794cf1fc9b0de9ec7771"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/loudnorm.pyd",
           "bytes": 35328,
-          "sha256": "f9927671ae5aa68ba8b26b966ad0a2b189cd570590a80b5ba0275064db8c55e8"
+          "sha256": "769ac1158f83939f1ef02ca04019f03cd233a9dc92a9aa357f46e202fa177495"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/filter/loudnorm.pyi",
@@ -1122,8 +1112,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/format.pyd",
-          "bytes": 39936,
-          "sha256": "a4a10ecf6118d6b6a78b8cb60e3ccbd6e7a8e74314b1f728384c6e441760ee97"
+          "bytes": 41984,
+          "sha256": "edbf9238f383a87cf32ec7767d1b7603123fd9f00e097ae65a3458b129f92d7c"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/format.pyi",
@@ -1132,38 +1122,38 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/frame.pxd",
-          "bytes": 425,
-          "sha256": "f5ab8c7d1145da4944b1deb2c618fdf7a918cfde1518a81e71c3bdca83dfd237"
+          "bytes": 416,
+          "sha256": "e870351e1b4e490fda56e6d043c3cb16b3583172483965c4fa52f6d225abf57c"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/frame.py",
-          "bytes": 6207,
-          "sha256": "78f09ef45797794475cef64cb4b67c923994edc5ba061cfd8923ed6cbc0714a9"
+          "bytes": 6996,
+          "sha256": "25919b8e7e1c31746345e3f9b427c88aa962287ab452d476a9da2e6263dd0f1b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/frame.pyd",
           "bytes": 42496,
-          "sha256": "19b26fc869f35bf4cdc823f5371fe357aa2833d29aabb311f11d7831aef98def"
+          "sha256": "8fb19e1f9abcf68d215c7a2e7cd8ce607eb5ddcccba4f3f6542eb75d0d39f65a"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/frame.pyi",
-          "bytes": 616,
-          "sha256": "8bf57d65157a7d42da5c71e43fe031222c50f8e0ccfcce8c5f0ebf28b1390208"
+          "bytes": 619,
+          "sha256": "d4482a7d02b863fabdf8dd4fd10908686c913fa6968b811e715092b0af6c8810"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/index.pxd",
-          "bytes": 302,
-          "sha256": "8b797abeeac272e7cef302726761105ee8a68b3d73e4f639160aae33fd7c618b"
+          "bytes": 311,
+          "sha256": "720dd1f980dd3a47243cb7319ddaee247784cc57da93c4c44d7692198100ad7b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/index.py",
-          "bytes": 4437,
-          "sha256": "458a3e99bcfd8dcf2429503a697f1a690ba1ba3f9456320cb889a2fcb1d6e4e1"
+          "bytes": 4699,
+          "sha256": "dd7ef973def9fea62ffd604a4f1868e24667d2129d43ca493cc00bc1ec5079b4"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/index.pyd",
-          "bytes": 58880,
-          "sha256": "6ce35fe62976ce29be74e18026231adf4b99eff9e08ee7fff03b6746dcf79d46"
+          "bytes": 65536,
+          "sha256": "aa6a9a2f0c7bf5d954a7dbc7753c7c0bc41c23b984fedff8dfb61b548b2a941b"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/index.pyi",
@@ -1182,8 +1172,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/logging.pyd",
-          "bytes": 62976,
-          "sha256": "e25ee4fbbe3fc6444292b00aae9b4594ed44b67e29f901ad4c7f9e17aca7c930"
+          "bytes": 65024,
+          "sha256": "1c88bb50c9e13145dc6e6abc90381f6405c3d2813322d1914b4a397cadde7a91"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/logging.pyi",
@@ -1192,38 +1182,38 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/opaque.pxd",
-          "bytes": 247,
-          "sha256": "ed5a994bf23dfb89c890fbd5e832d6618328c05a9758612798924eac2a937eb3"
+          "bytes": 311,
+          "sha256": "9cece072825452f7d413c5fc1a071fbd0aacfca7de8d9d31eb3cc1ad5585a04f"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/opaque.py",
-          "bytes": 1776,
-          "sha256": "055c043156dd453faa1d4c74067554a6c2e65e6788208f316c3243f0dd6b6364"
+          "bytes": 2147,
+          "sha256": "8f91e46c1a0870ffcd143b0428a4366d517dcd088e366c3851ab9589255576e0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/opaque.pyd",
-          "bytes": 31232,
-          "sha256": "01f4fa6fc6923af682fa969beb63511ae3f784d9b648627fcb13345bfa8fee68"
+          "bytes": 30720,
+          "sha256": "23f63f6a648673318c3475662e84dfbe7e96c48bb60ef17a359bbe7e77815a8f"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/packet.pxd",
-          "bytes": 584,
-          "sha256": "4ee588821963b1518afd9e32816f2aa4c889840c2d3413d5b51f5533fe1a5df1"
+          "bytes": 707,
+          "sha256": "a74229fe913c16242bd7b8224e6539c2fbeaa34df967c173a1492ec53bff6f7e"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/packet.py",
-          "bytes": 15414,
-          "sha256": "70ce766c66b889ffd5d8e3fe1dcbf1d72cfe3638309bf4b725040b0c5674169e"
+          "bytes": 15769,
+          "sha256": "946ae8a25cba77a32351912121df08be8676474cee1ffb651134f29a93f13a67"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/packet.pyd",
-          "bytes": 87552,
-          "sha256": "2db7b19f55c0a0a97f1d72d22a8d930f9c9012d9d9c0d14fdc998c92bb78f7fd"
+          "bytes": 88576,
+          "sha256": "ae11c1917b47751b936f8905adce74fc1afe131ee36935aaa5b0505fdb6903e3"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/packet.pyi",
-          "bytes": 3469,
-          "sha256": "234900405f6c2a6e4f9e79f5e0880c4d9b644a028b150ded7023fba85c6347df"
+          "bytes": 3615,
+          "sha256": "20ee50c8bda2e4a6a041e824c08341bed7c7d68e6c741d5c4224dd070d68b31a"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/plane.pxd",
@@ -1237,8 +1227,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/plane.pyd",
-          "bytes": 36352,
-          "sha256": "d4caf7fed366fdee2c57adc03fb018035d46091654c884c90ecb28489c9cef69"
+          "bytes": 35328,
+          "sha256": "bc8a2ffd0e52c230e2d8d2580498814be59e309b106b2322011d310b94722b36"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/plane.pyi",
@@ -1257,18 +1247,18 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/rational.py",
-          "bytes": 5002,
-          "sha256": "11206fcfd02ff5b91b2589d4863f87378d11d5883640adeb1dd01ab92b92d1ec"
+          "bytes": 8716,
+          "sha256": "5ab847485479d9573bbe5848382c247f5e51ff74a873922ae15bf2244cc3593d"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/rational.pyd",
-          "bytes": 44544,
-          "sha256": "4d82a67d6fd770e344af87cac19bbf042045d329ead85acada6a96b9d8702460"
+          "bytes": 60416,
+          "sha256": "22d2aca1764ee65e34cde4203cabfcd6a2a3134ab4558511ed7f400a679373ac"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/rational.pyi",
-          "bytes": 1250,
-          "sha256": "f33e0f4a362091757938f2808538cfa46b8d8bfccca758454f6be26d21d5dc6b"
+          "bytes": 1380,
+          "sha256": "7d3bd157d0bf9a56dd5eb4e1859c2de3adf1b768600552a10cc62e52379f66fd"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/__init__.pxd",
@@ -1282,18 +1272,18 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/encparams.pxd",
-          "bytes": 192,
-          "sha256": "eab9c9dd424727a7f13d34ca65e53f045e5ef283e1db0435104beade33a551bc"
+          "bytes": 224,
+          "sha256": "7075ce6a0d0ad0164ab713e85982b7b8bd7ac87f102bbca1b7f2225f3068fb6a"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/encparams.py",
-          "bytes": 6233,
-          "sha256": "8642c9bd72c3e98a368bdf37f89cabcc52bf8311aa6fd041a36c2537c96a46c8"
+          "bytes": 6470,
+          "sha256": "9ed1dc4c032a3e1f833b3278f226108fca49398126f13d03e8919a2c7c69f59f"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/encparams.pyd",
-          "bytes": 53248,
-          "sha256": "465a09cfa3334c0e9634e23fb7349ba237879098238e1539e252411893f5a0d4"
+          "bytes": 57344,
+          "sha256": "cdacfb5a8811dce2709e7ef89024757dbce37cc299e283e9bea9bcd0807e8ae9"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/encparams.pyi",
@@ -1302,23 +1292,23 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/motionvectors.pxd",
-          "bytes": 283,
-          "sha256": "748755960eca43578d976ac9a549255333adc6dbcf00486a0da486621bc467af"
+          "bytes": 259,
+          "sha256": "4caf80c2753bd8402f0ea6a1d87f308d78421772556cbfb1a46e303ea0b3f0c4"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/motionvectors.py",
-          "bytes": 3693,
-          "sha256": "b283b3548ee40967de01466ba38c4dc85fae0ac30d9a3c6dbe75b551cd609cc6"
+          "bytes": 3576,
+          "sha256": "c3d13411d712e74fec433ecbc642ff1bde233744b646563a75283b6bd3c5b489"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/motionvectors.pyd",
-          "bytes": 64512,
-          "sha256": "4de475251e478ffa21563f9ea69c68f64f67344cba91bd1d1ce02877812af843"
+          "bytes": 66560,
+          "sha256": "19c5932eb0ce27c55846c64e79d4fef33f46414b44b4d06cde461bd40fb1fa57"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/motionvectors.pyi",
-          "bytes": 561,
-          "sha256": "32415057d0ffdac89be3596eb9c202842bfffb8a115090b53fc2737542d6b912"
+          "bytes": 546,
+          "sha256": "e824199a51811bdebe151b47813754df9ef085df052ec800be64c41f6efd3a06"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/sidedata.pxd",
@@ -1327,38 +1317,38 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/sidedata.py",
-          "bytes": 4799,
-          "sha256": "a145764cfdc053067a61365b48a5bf48c671813c9a53b6fa37af35d1212a4ff6"
+          "bytes": 6282,
+          "sha256": "65279249d8b94e84952a75ca9ef81812c3040e9434977868c470d5e103bbe6d4"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/sidedata.pyd",
-          "bytes": 58880,
-          "sha256": "438dda9bec7a1b062c3021676eacdef5f16f9823c898758922c39881421b9b4d"
+          "bytes": 77312,
+          "sha256": "c65a0c1791522bdeec931db2357475935fefd8e241595bf39fe8e16bfc99a803"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/sidedata/sidedata.pyi",
-          "bytes": 2021,
-          "sha256": "28c7e2b2cd3474d2e4d01291677dc80bbcd341d4f605cb19e16ba5087d3e4b27"
+          "bytes": 1971,
+          "sha256": "83397f653adb701ded47284873173e1cca0640529b56f2583c8b866f8f2a4b48"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/stream.pxd",
-          "bytes": 856,
-          "sha256": "af5592d482a43c52cc103255101acc2f281ddae445ec54f118862f81c1f73869"
+          "bytes": 752,
+          "sha256": "187421073e0e3a5781558f0d22b2271bffa115989b9b5a626402d9ca5521c9a3"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/stream.py",
-          "bytes": 10576,
-          "sha256": "69df66751b44b2bdcd6aa6b6095561dc69124e10f3c2b6529bb94270d0e39eb3"
+          "bytes": 11683,
+          "sha256": "2db3af9a872e4ba6d4a864c03680aa6c0af29117ee117c0c8a5091d039b2d50f"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/stream.pyd",
-          "bytes": 61952,
-          "sha256": "dcba76f21ead0bc7cdcecbf8f59f4e6839ef834251359780af3113bb0311408f"
+          "bytes": 64000,
+          "sha256": "6f896b07af187e434d7d2fb7d84752f217b34d39f8d91564dc148cd0fa4d02ef"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/stream.pyi",
-          "bytes": 2041,
-          "sha256": "178403704b66bc554a466f496bc170b888345abae01c03df4aff5e93aa1514a9"
+          "bytes": 2073,
+          "sha256": "48a7782e58aed9600e4d7339fc40c5bc4b01e3884ff94fca678c75357de9a000"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/__init__.pxd",
@@ -1377,23 +1367,23 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/codeccontext.pxd",
-          "bytes": 241,
-          "sha256": "6f2e9d28076315b5320d2919cb43664240aa9128585034c96adaac9bf96ede1f"
+          "bytes": 284,
+          "sha256": "841e3a95186650aae1f747c4cd3a8332eb84ba0994b7d8df57efb9c1f5c40cbf"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/codeccontext.py",
-          "bytes": 4887,
-          "sha256": "7bdd47816c16e2c7b1fd498dd67ab6af661557d3b944fe6cea393197a198035c"
+          "bytes": 5699,
+          "sha256": "e87a7afd1c832729a2f7ccd59d31eec02d79a489948cc6881af5809008e4fcd0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/codeccontext.pyd",
-          "bytes": 40960,
-          "sha256": "2a43955af37b2a7b2bf1741e0cc42cf8dc6ff8efed4e1dd431d359d38c5cf4ec"
+          "bytes": 43008,
+          "sha256": "138de19f6910c9c1cde413c4b1c6af44bd5c8b81c5c6ac677022cea48a900289"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/codeccontext.pyi",
-          "bytes": 396,
-          "sha256": "0f49cc5728adffe1f13c5be28998ed8bea34eb1b319b201cde66d69a1e2e5397"
+          "bytes": 542,
+          "sha256": "3f9f39b9c259875ac1c24202e9287e1b2ae6288f1d62e67d6916f3b64bbddd42"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/stream.pxd",
@@ -1407,8 +1397,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/stream.pyd",
-          "bytes": 34816,
-          "sha256": "7ee6782ddd100dc290ad9871684a14ba670742146a134d2c4ba24e0381accad7"
+          "bytes": 33792,
+          "sha256": "512c7cae7863992779df00872f8c9d7b5868e0cc2071bd186ee99984ba4dddb9"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/stream.pyi",
@@ -1422,13 +1412,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/subtitle.py",
-          "bytes": 10487,
-          "sha256": "d8347fc4d6c2a1dcf3eb51d16cb3ff801838bf60022aaae69bf3f8da591db891"
+          "bytes": 11293,
+          "sha256": "69472f657c5ddd81308551c62e0b373ab38bbc0d09addf6e113f6d603fd9d022"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/subtitle.pyd",
-          "bytes": 84992,
-          "sha256": "68abd3b3626acb404f75ecfd0e773ed33deebf1f58c7220c9ba99a3c6db9f1a7"
+          "bytes": 89088,
+          "sha256": "fee1d503ef04822222f6fcdc2fd7637ad520fd070ed737d56ace9c64ba7e0739"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/subtitles/subtitle.pyi",
@@ -1447,8 +1437,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/utils.pyd",
-          "bytes": 28672,
-          "sha256": "85bea4074088698336853a1506f37ce4f4e2277d8d1138e800aff98d0611ef27"
+          "bytes": 32256,
+          "sha256": "0e71843f8878d47f86db9a1a7489eac01ea458afe475f61e238da31ebcc9791e"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/__init__.pxd",
@@ -1472,13 +1462,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/codeccontext.py",
-          "bytes": 16280,
-          "sha256": "33a3134ce889ff8aa020201b7ef6ebd54ce2bc63b14008d33a5f4f92c4c7b194"
+          "bytes": 16558,
+          "sha256": "2adc47e84934c0b8e0d2f1828f3844a80b84b49f71a4cc63c9518896c15d33cc"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/codeccontext.pyd",
-          "bytes": 59392,
-          "sha256": "b7216176e1fc7014f62f85af34c3d879a9037462980cfeb843b966c218231c5d"
+          "bytes": 62976,
+          "sha256": "d6f6e8583107729cb87fc28f5ca483be9083e1a791a26f294a6037e86237749d"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/codeccontext.pyi",
@@ -1492,33 +1482,33 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/format.py",
-          "bytes": 6382,
-          "sha256": "9920f57cc985deebe5dab43577db378c4136845efad146b0dcbc77d343124b2b"
+          "bytes": 6606,
+          "sha256": "32250067c8d3d47469ee8c0db4c60cfc435d3123eb150b1eb09d3a36c4011527"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/format.pyd",
-          "bytes": 63488,
-          "sha256": "e700da2b012b04bdfa0111c6515b04ef6d729db7df2bd01d95e1e36093b585d8"
+          "bytes": 67072,
+          "sha256": "0e9e0c8965ed440e501eb9cb31ac87fe6b860fe0ebe0dfc10fcfaef8094f64ab"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/format.pyi",
-          "bytes": 835,
-          "sha256": "ca6d999d4bd2c1c2779e8a460d8fab15a29327be6848e8f4fcf7376783a97e61"
+          "bytes": 854,
+          "sha256": "352befdbf74dc07cce121ee92ff6f30de9f494cabdd50a46c5a4224cb6c7ff47"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/frame.pxd",
-          "bytes": 946,
-          "sha256": "1d58ba3a9fbec40cce6317fd10b42642e3d4e23942043d0c6db7cac337cac2c8"
+          "bytes": 920,
+          "sha256": "eb5e586f5dc05e7b187d9de52220db5f8e68581897ed83c40a87e1e648096ce1"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/frame.py",
-          "bytes": 74262,
-          "sha256": "282838f966e485bd29716389c63b86cf9f9e2833fb18f54c1e1cbaed8a8cd380"
+          "bytes": 75920,
+          "sha256": "99eff08eb7379950fac5a56155986aa07311183a55c8ad1307d3127f4e5bfbfc"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/frame.pyd",
-          "bytes": 296448,
-          "sha256": "795cbc8fb5ab47eef644128f184151fb6fe3115b449f732bb6fa81befb231ad1"
+          "bytes": 310272,
+          "sha256": "32f869f51cd996030937de215ea16f98bf5f9f3031a5d73c8243ff5595c3191c"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/frame.pyi",
@@ -1532,13 +1522,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/plane.py",
-          "bytes": 13885,
-          "sha256": "8687d89a6eabd968dc2016fb1942cd77f58b8feba247b7d32dff229a215c68fc"
+          "bytes": 13959,
+          "sha256": "d4eb118bb5b61c96e20fbb84413e79f4646441bea9c6cf01863d655af9b26b43"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/plane.pyd",
-          "bytes": 52224,
-          "sha256": "4f75d521534967de75f62acefe50b53dd58442152cf186c3e770186340301c66"
+          "bytes": 53760,
+          "sha256": "31883c621d74f8176fd5d863d9895026cbb758dbdce5f1c279cf87bbf5820a36"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/plane.pyi",
@@ -1552,13 +1542,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/reformatter.py",
-          "bytes": 15476,
-          "sha256": "9fc8e3a5e49a149ceb2e1f2b3754c7fcd99aa6095e3e3d4c5578e1583bed25ef"
+          "bytes": 15947,
+          "sha256": "5a753b11b04c3d96ba0d4084bd8d3d1983addf0ff328cdd91142a5c0915d4bf0"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/reformatter.pyd",
-          "bytes": 58368,
-          "sha256": "c432512fd625317df6f6c32ec65ed8dcdac9ed5f48b262e8fa5dc627f1a2b129"
+          "bytes": 59904,
+          "sha256": "67c9dd2f17204ed144895c7c99df58d62fe0561e23a99243a6f33c99c116b4e6"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/reformatter.pyi",
@@ -1572,13 +1562,13 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/stream.py",
-          "bytes": 7299,
-          "sha256": "52f3d9a55bf8de277c969b45e51e5f4df749562662c8cc72fdff2c71cb15d310"
+          "bytes": 7575,
+          "sha256": "1c93205001e2fafe1b07771f7fccdc7fafcfdbcaa0235f3d639d2f26a67f7b11"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/stream.pyd",
-          "bytes": 53760,
-          "sha256": "668a6af479595e8466bb1c9f8b74a845ae1b9a209baef7a07fed6548e46fa435"
+          "bytes": 55296,
+          "sha256": "27bc94b9258dd261ef15e628a75a4723215b753ba176e08f030e0460f9e51adc"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/av/video/stream.pyi",
@@ -1586,44 +1576,44 @@
           "sha256": "3b1c4310582e2140c26293a4abd350db4efcb6705fef5a3e0e79e09156c1f119"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/INSTALLER",
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/INSTALLER",
           "bytes": 4,
           "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/METADATA",
-          "bytes": 2474,
-          "sha256": "ef5af1638fbb23676ac3c5777dfcfc2cd9c348fe4172ed5ba3d277655b248090"
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/METADATA",
+          "bytes": 2526,
+          "sha256": "940f90089b8c6f2bbd0fa6e93a66634289853a5bc1453e9f9b88ae53859a2553"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/RECORD",
-          "bytes": 1141,
-          "sha256": "ddea9025e9dd1871760b65ab1b82b5375644f6f05097cde8040f745755ded57f"
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/RECORD",
+          "bytes": 1148,
+          "sha256": "96e21018b7a646daf1c301b170b6386c339487305f4538744cbdbbc9fc20673c"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/REQUESTED",
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/REQUESTED",
           "bytes": 0,
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/WHEEL",
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/WHEEL",
           "bytes": 91,
-          "sha256": "2b6eb4118ce7cd7b09601406aa623c553c4476265836f0d9c16f5c061f7efcc0"
+          "sha256": "98e75747d0b7c0c568bfb71263c3d8f970b3a374a6996087bc642be5cb09a1aa"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/licenses/LICENSE",
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/licenses/LICENSE",
           "bytes": 989,
           "sha256": "e93716da6b9c0d5a4a1df60fe695b370f0695603d21f6f83f053e42cfc10caf7"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/certifi-2026.7.22.dist-info/top_level.txt",
+          "path": "resources/speech/python/Lib/site-packages/certifi-2026.11.20.dist-info/top_level.txt",
           "bytes": 8,
           "sha256": "28cbb8bd409fb232eb90f6d235d81d7a44bea552730402453bffe723c345ebe5"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/certifi/__init__.py",
           "bytes": 94,
-          "sha256": "7a52e5f4205f9b3d12a31898ceaa7e3f6837d19cc230700bcae1a9d91d1486c1"
+          "sha256": "fa4be7dc3e98e7cb80a2210b696a489f50757eadfdd0a02e7a74342a30879353"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/certifi/__main__.py",
@@ -1632,8 +1622,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/certifi/cacert.pem",
-          "bytes": 240216,
-          "sha256": "9cc2a774b5198dcff14d9be1e66091f538975d867ce029a96bce15a55dfd730f"
+          "bytes": 223646,
+          "sha256": "bb92c6ac31c92f4f553bffd6bf093db02c858c23e111b0b4df9bafa3fdbe00d1"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/certifi/core.py",
@@ -2131,134 +2121,384 @@
           "sha256": "70ee45276562706d9787f105fb3010417fa9621fe6a9e2fad01a209f3044d9c5"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock-3.32.6.dist-info/INSTALLER",
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/INSTALLER",
           "bytes": 4,
           "sha256": "ceebae7b8927a3227e5303cf5e0f1f7b34bb542ad7250ac03fbcde36ec2f1508"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock-3.32.6.dist-info/METADATA",
-          "bytes": 2028,
-          "sha256": "68140423ada2344c8588386e4a402ee8a708cd09382803af5493329f9eb78afa"
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/METADATA",
+          "bytes": 2263,
+          "sha256": "954be14fa4c17ed79e324c92b028e00870d058980fbd05db0019dc9fee9ab2da"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock-3.32.6.dist-info/RECORD",
-          "bytes": 2233,
-          "sha256": "7abcf099b027373ceea0d97b2503d19e24daf27b505252c2370e26c042d4dfb6"
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/RECORD",
+          "bytes": 6954,
+          "sha256": "55d564d423a02bf27e5d4e7379a7f6e953b64a31668b7594b31dd6a09e88a9bd"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock-3.32.6.dist-info/REQUESTED",
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/REQUESTED",
           "bytes": 0,
           "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock-3.32.6.dist-info/WHEEL",
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/WHEEL",
           "bytes": 87,
-          "sha256": "ccec20e2307acd7da453dd7437e70c6b08e2bc3ead3bc3445af135da37b56d59"
+          "sha256": "da266b2640c891e0e1d24f528a428ca85b913feb9aea66f822bd40b04478044c"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock-3.32.6.dist-info/licenses/LICENSE",
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/licenses/LICENSE",
           "bytes": 1088,
           "sha256": "608c89d5060ae9921adccf3236695bc654a9946e12323ef6c021dfa04e294d48"
         },
         {
+          "path": "resources/speech/python/Lib/site-packages/filelock-4.5.2.dist-info/sboms/filelock.cdx.json",
+          "bytes": 494961,
+          "sha256": "4099a901208522f77d61ffa6bc3e9f14edf2c61d8c20965143f6a7332e7bf29b"
+        },
+        {
           "path": "resources/speech/python/Lib/site-packages/filelock/__init__.py",
-          "bytes": 3469,
-          "sha256": "644857d02a33bd1c45430b26f1861ceae88bbee2187be6a80f6d0009f8f28b38"
+          "bytes": 6428,
+          "sha256": "303529ad28b7c2d9b13420d089429da05ad95034d273b60bc5ab16e338f6e206"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_api.py",
-          "bytes": 82510,
-          "sha256": "c8435f6d4a9a219fc5120a848e445fd2729988d82f7292570ee966c2e03c2b99"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/__init__.py",
+          "bytes": 1384,
+          "sha256": "9f1d9f64beab23c382fc526ec3a1c2fcea9e4242810f2482290df8f264558cba"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_async.py",
-          "bytes": 6111,
-          "sha256": "aceea0b7587a66f4f6830ff43f55e67f58d9b3cda4122a59f715f8feb2549b79"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_acquire.py",
+          "bytes": 10482,
+          "sha256": "507af69b7e73869b42f2ef15c59413826765ab0ef4dca998d8ab1cb6acb823be"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_async_read_write.py",
-          "bytes": 13325,
-          "sha256": "640249d360802e067aba18567b0e0379f4ed9c453b96c952a06f958e63290c1b"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_backends.py",
+          "bytes": 12509,
+          "sha256": "1060c15e0fbb87b63efd3c4cfb868b6b0e1e42daa4d87c0d61241baf60517f4f"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_descriptor.py",
-          "bytes": 2981,
-          "sha256": "b2cd457f2100cab675401dcb0d752d24793964501f48068275a6b9629d55ce4e"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_executor.py",
+          "bytes": 6442,
+          "sha256": "70ac1a19386d8ac560f72373db5b7f104c9cdcc91e47d3d5817cc8604762d147"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_error.py",
-          "bytes": 2781,
-          "sha256": "6bc3e644919437acedd72deea01d55b2e90da7fbb4e16298509e83ff6cd2ec5d"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_lock.py",
+          "bytes": 17639,
+          "sha256": "cd16d78efd3546a51b4ae7c5f5fd3a17c557cf8545f17320dbac2887261a62fb"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_identity.py",
-          "bytes": 9784,
-          "sha256": "819184e494b5b7cc8d193aee5e344fd41af4c7a0909fcea4b7cf50a80e7b6666"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_owners.py",
+          "bytes": 14109,
+          "sha256": "535270514398c688414e008b7a5e0125b2254aa0cb927517fb69fe4fe6817d1d"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_lease.py",
-          "bytes": 15710,
-          "sha256": "dbeafade6a02afa04226cacea36f27e076569b596e6ea8f9b6fee8ce907a021f"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_release.py",
+          "bytes": 12930,
+          "sha256": "a6e06e151c8a075863619a53082ae42e0b64df34c202b1c0e115c181658bbfe0"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_marker.py",
-          "bytes": 6026,
-          "sha256": "ed5256cb2ae1f305bc572c124cb2c847b382fff68d527e331677a5e49750c162"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_async_lock/_transitions.py",
+          "bytes": 5467,
+          "sha256": "6b6aaebdd259a76e03bed0b17bec801375c3fcd6e661d35dbb95108c56068e9d"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_read_write.py",
-          "bytes": 32881,
-          "sha256": "3c194b83f7db92a0dca51c89e4d91982858b47d0c450733ed6c43306766c383f"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/__init__.py",
+          "bytes": 3195,
+          "sha256": "7e59d4c041c0b7599f853fe0ebeb3a63100b91097d7b180044374e7980e849d0"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_soft.py",
-          "bytes": 13014,
-          "sha256": "c9da56d79af78065b6901687863f05be7013430e7e91f5e7496c9885b11034a0"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_acquire.py",
+          "bytes": 18221,
+          "sha256": "dbbe9f0f01b2159830c98321357b857c77d3c8217ed7e0643c91755249cfbae7"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_soft_protocol.py",
-          "bytes": 187,
-          "sha256": "a84336c7d373f7382e5f0c168d9b02b0f11f6ace67a87949fbfa07bc0334528e"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_errors.py",
+          "bytes": 11973,
+          "sha256": "9adcff86a3655407acb6a4f39195225fef89a45ef904ec41149fbbe366c902c7"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_soft_rw/__init__.py",
-          "bytes": 370,
-          "sha256": "fe4b691a654e6f3aef2f42b5fc4015dcb17b07d25aad8c56fa6c7f7b218f853d"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_fork.py",
+          "bytes": 15824,
+          "sha256": "7f2a1fa547006b27d9a54c0d53f149140a10707933680f330e418c97093fd8ff"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_soft_rw/_async.py",
-          "bytes": 11492,
-          "sha256": "a0a0edf6382c45202fc7696cf5c03400dd8b9345a51dcedb7662934c236397d8"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_lock.py",
+          "bytes": 15640,
+          "sha256": "3dbcd0570e9a963b2c07d635fd9565b5024721252c41b76b6fb3b0edddf3001e"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_soft_rw/_sync.py",
-          "bytes": 43197,
-          "sha256": "55d46b600cd0f1c78588ba0a800053dbb4330908b6db478d6f2c272a11b5d232"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_registry.py",
+          "bytes": 1262,
+          "sha256": "d790e1c4817ee6af580a0c19f07b315e0c49f0c59220e9adae640b55129d1caa"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_strict.py",
-          "bytes": 38981,
-          "sha256": "41564e8e8253a0ac0ed146fdaebdbed94afa3f7d604bd6b0ce25410f8dc436df"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_release.py",
+          "bytes": 10320,
+          "sha256": "d6ff2918c4bbde57b108ea7edc911240b88c15890780c3f4bb00f9649c7a7840"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_unix.py",
-          "bytes": 8722,
-          "sha256": "5bde6028b8d88af35960b4f7eb7e28ee5d2941fbd4f127415bfd82ddba3794bc"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_settings.py",
+          "bytes": 13028,
+          "sha256": "744c1b985ad4194abfa7133e6fc03a086e5aaa68dd79430039f87a400cf2d066"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_util.py",
-          "bytes": 6775,
-          "sha256": "a7ddeff19ce057a8a62bdf35d81d03c52a02c56447395bbec0d19f7ab1e22421"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_shutdown.py",
+          "bytes": 3908,
+          "sha256": "22610d01e6d33371555f98237854fbb172b8ffe63b631f06b09ebfc46ed5323f"
         },
         {
-          "path": "resources/speech/python/Lib/site-packages/filelock/_windows.py",
-          "bytes": 16849,
-          "sha256": "3318fda8b336f7537347a0d7b10fd04787f79245e06a92027b7a08bdaa9e064b"
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_singleton.py",
+          "bytes": 8739,
+          "sha256": "a741f98ba93bffe034f42c92099cf9945369614c73f4254107827568060a59f3"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_core/_state.py",
+          "bytes": 17078,
+          "sha256": "6230ebf3f537b5fd2034833da7a11954af256ec9baec863debe4c3966e96dab4"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/__init__.py",
+          "bytes": 3324,
+          "sha256": "35884cd55256f85a84d53e335d8973a47076ce95f382d92df71180c8e80130de"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_exchange.py",
+          "bytes": 9214,
+          "sha256": "41800a917f50f64cb45fa9c648e0b65500832d0f6589d41a14ad045b950f15ef"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_files.py",
+          "bytes": 3821,
+          "sha256": "fd2a57077d6b48d70a5965c7aca95466c4e27cc874917214400e5e9230dff6b8"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_ownership.py",
+          "bytes": 5447,
+          "sha256": "d818d356d7e85be9e209116490c8d4edf67c626c39f56ebe58f97ba73b5317a8"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_windows/__init__.py",
+          "bytes": 1831,
+          "sha256": "3bad2eb447c0114eb38ad6f342a8dba6a6ae2591d6aae1d923e5f623269123fe"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_windows/_directories.py",
+          "bytes": 10728,
+          "sha256": "3591fae33ef9831c02706d1ccfd8dbd62509583aa08cb4d9518db4e623d88466"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_windows/_handles.py",
+          "bytes": 19336,
+          "sha256": "62f8f3d1d5f341d65f5162f5f86be157df650e2f4cff9f57f1062af87d448930"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_filesystem/_windows/_oplocks.py",
+          "bytes": 9317,
+          "sha256": "64b99464f7495afbe086e8ffdb547710c9504d0fabfe3bb41795f972476f61e4"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_identity/__init__.py",
+          "bytes": 596,
+          "sha256": "ee3ce6b027f577fa16ae76d136d43e67f60024e286b18353bfb214a2cc64fd87"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_identity/_host.py",
+          "bytes": 2030,
+          "sha256": "8c683d83e143fecb4648c053e92a1a6f4582e7690ffac9c02d57429f78135d14"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_identity/_process.py",
+          "bytes": 13932,
+          "sha256": "f561ecdcff0703fc0900b4579705a188eadd4ce7634f365b398f54e5a86308c2"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_native/__init__.py",
+          "bytes": 623,
+          "sha256": "9ced27079ac5b15457a3ae4e872ab54d7bc9ff4fc86e4a888520a29f66671187"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_native/_descriptor.py",
+          "bytes": 2561,
+          "sha256": "19b13c4fdafc7c4e165b9c92ef07554c06a9e7f3034e31feccd51372875e9524"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_native/_unix.py",
+          "bytes": 20505,
+          "sha256": "ee9096bc9366bc0d22035e8c6e75d155196d85687f124cf2fec17f007a7fecfb"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_native/_windows.py",
+          "bytes": 4507,
+          "sha256": "9f58f886003305f7bb5eb17beef8f960b8bf99e638791b1ca3d50ac9b00758e4"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/__init__.py",
+          "bytes": 2849,
+          "sha256": "39ac0f9e6cee337dcd143db514cf0cb9600919a6ec6258d9929f02434d5df40e"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_exclusive/__init__.py",
+          "bytes": 391,
+          "sha256": "ff57dab7a8a04aa742b48c5948ba0cedd002bd5dc1fced593ffa5d1480d9865c"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_exclusive/_lock.py",
+          "bytes": 3767,
+          "sha256": "b7168b7a9170995280dd69dcd2834cdfc28a31567a2090300f3ca189df108039"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_exclusive/_marker.py",
+          "bytes": 2307,
+          "sha256": "764ee3388575951646a39d6e3e3ad6f7d9f0774659c1abab504a0cf9070ad99d"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_exclusive/_publication.py",
+          "bytes": 11646,
+          "sha256": "de14befabac281dde5481911cb47429c3d7a9c50083bbe8dea5d73e3958c3dc6"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_exclusive/_recovery.py",
+          "bytes": 13323,
+          "sha256": "670807906c8d60a916731b1721bceecf0dd97bdfa9fa9ea746d3375be940ec84"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_lease.py",
+          "bytes": 18525,
+          "sha256": "64df9099a47797bdf0b704ee957d3d4119eb70eb0b151a07e1e55a62c8eb4014"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/__init__.py",
+          "bytes": 997,
+          "sha256": "294918531938c8c040cb0554cdd8ad5eddbdae46f5dd051a28c71f8c9dda62f2"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_async.py",
+          "bytes": 8572,
+          "sha256": "5fdd6b6a7905299eac764cae43f596ea9bef5d3594d48d697bea3de0593491f1"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_generations.py",
+          "bytes": 11469,
+          "sha256": "537b637de6ed07a3f4b8057e275588da272fa24be8bfbd110b7c94a5bf3a7966"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_heartbeat.py",
+          "bytes": 3319,
+          "sha256": "6447c74eb1d29f7e4c1cdb0a4523dd480b56529c0ee22d3899f238a5ada91387"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_hold.py",
+          "bytes": 8685,
+          "sha256": "04c900f2316fb2c6de08b86eccee4b4f10998e102c06ed46de60e5c08acaf0bd"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_lock.py",
+          "bytes": 19817,
+          "sha256": "6f645c8ecf15ea69090839b40e69a982dcab8fd8802ce9e1c276692f59e74721"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_participant.py",
+          "bytes": 8813,
+          "sha256": "333754599d7f132754b28e17dadce676b7d9c0cfffd3a7ffe2cc32015cc26648"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_storage.py",
+          "bytes": 22662,
+          "sha256": "1c679d9cf140129623a973a658d75dae784a04fd5e26afe032929e7f5b03883c"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_read_write/_sweep.py",
+          "bytes": 5104,
+          "sha256": "cc520b9e7f6a1a74539b8fde316cd2c4587451a697a06093264a4d71b4ea6fd1"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_records.py",
+          "bytes": 6456,
+          "sha256": "2bb8aa91f8927962b7e84003d458d8616d1043b898ca0b1f285a8ded610292c8"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/__init__.py",
+          "bytes": 907,
+          "sha256": "4c4197b57ed8dbdf7555b69f0ee094c7d03e6a8f1b43dc2b44cee10509519da4"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_claims.py",
+          "bytes": 5862,
+          "sha256": "1c66bef21fc5b53b6286bc5131a7be702784bddbd931e414a3495211966d117d"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_directories.py",
+          "bytes": 16301,
+          "sha256": "144067d0d2e86aa96aa7dec39cd6a414eaf048c84905817687a39f86e5d95a72"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_lock.py",
+          "bytes": 20747,
+          "sha256": "39442b37572554ba5178bf77eec2e83f25b45e6869c47a9afae8e4f0c1ac07ac"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_publication.py",
+          "bytes": 14808,
+          "sha256": "6c9d6080772d3bef79a48d6e069feebd48c0adaca40d2a7c26ed48f9473006db"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_release.py",
+          "bytes": 10402,
+          "sha256": "aa35db385fe1afabdbae16e2baa717b4ff6107f5dcace999bf66a08e3a9dd783"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_scan.py",
+          "bytes": 11740,
+          "sha256": "402e12fa6402298b64a25f3949ede53729a7ff518353522c3e32be156d148f78"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_sentinel.py",
+          "bytes": 7442,
+          "sha256": "2a8b4f11ff8ff14a13305f386a34658d8cf509f9d1bdb84394bf9e65485cefce"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_soft/_strict/_windows.py",
+          "bytes": 3356,
+          "sha256": "1f914da85f699363896e014d3eaf0a560fe04ab89e1aade98f19ad7f1a4c8c54"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/__init__.py",
+          "bytes": 788,
+          "sha256": "38608a90a197c1bee5908c568c974efa8efe6976de206dff05d9ceaa1b2a8012"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/_async.py",
+          "bytes": 7197,
+          "sha256": "0a082ab0585d2a72454311ef565e7712f1f8ad989187a34ef005d67ba522349f"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/_connection.py",
+          "bytes": 16872,
+          "sha256": "65a261f97b0912494eeeeae658421a9f79f6b44267064c3c463110f30f633a05"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/_fork.py",
+          "bytes": 10261,
+          "sha256": "e1dd190607ffc0bd460c79aee66dd8552975c16cd96d47840f89eec45fcd8e26"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/_links.py",
+          "bytes": 14755,
+          "sha256": "8e63b2a4d055aef52265ec0da89b1835f7c5df69b39f8a3357a754685515d7c1"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/_lock.py",
+          "bytes": 21527,
+          "sha256": "b98f00b5bc4574f13d49e4f99badb2e5a008cd666ea1421faab2e027c82765ea"
+        },
+        {
+          "path": "resources/speech/python/Lib/site-packages/filelock/_sqlite/_transactions.py",
+          "bytes": 11139,
+          "sha256": "2714cc6c0092cdca709f39237ce9dd8ba423de9a55e024d157bf869983c3c993"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/filelock/asyncio.py",
-          "bytes": 34673,
-          "sha256": "cb9228470523dbbd13212fb183b0f55d3af6e882d10ca9a5c709b6dbd5a124a5"
+          "bytes": 1056,
+          "sha256": "e1b1b66f9772e8b33af74922b68efbe402110619a4cb710006aa6afff6c62947"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/filelock/py.typed",
@@ -2267,8 +2507,8 @@
         },
         {
           "path": "resources/speech/python/Lib/site-packages/filelock/version.py",
-          "bytes": 522,
-          "sha256": "343a62129c697b4ced1b37c4d94f5e870152cf0f8394c7b045b379f04f854222"
+          "bytes": 520,
+          "sha256": "6e819748f2cc01a4c4bb874d005633360012940b669ec321b55b311dde6a27aa"
         },
         {
           "path": "resources/speech/python/Lib/site-packages/flatbuffers-25.12.19.dist-info/INSTALLER",
@@ -11758,10 +11998,10 @@
       ],
       "archive": {
         "format": "nagneon-runtime-gzip/1",
-        "bytes": 95790076,
-        "sha256": "bdd25d4c00f906f0d529cb4125060f51a66ab761e7d8eb37186449cb8266a820",
-        "name": "audio-c78c41b74d52471c634da450f829bd89e7616e1698e54184f9d2dbab0a9dbea9.ngpack",
-        "url": "https://github.com/msmckimgpt-tech/nagneon/releases/download/runtime-2026-09-16/audio-c78c41b74d52471c634da450f829bd89e7616e1698e54184f9d2dbab0a9dbea9.ngpack"
+        "bytes": 97290222,
+        "sha256": "ee76ff106fccca487680e839c6a14ca42be8d4331eb6b3506f3319dad67436f4",
+        "name": "audio-c10b0cfee594149ddd139b8b2161e5a38fa326cc4dc51cb810f7587197fe9b3b.ngpack",
+        "url": "https://github.com/msmckimgpt-tech/nagneon/releases/download/runtime-2026-12-13/audio-c10b0cfee594149ddd139b8b2161e5a38fa326cc4dc51cb810f7587197fe9b3b.ngpack"
       }
     },
     {
