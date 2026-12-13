@@ -74,9 +74,6 @@ test('subscription system dialogue remains a separate source with witnesses, cor
     await voice.close();
     await rm(dir, { recursive: true });
   });
-  await assert.rejects(voice.start({ sessionId, inputEpoch, startedAt: now }), /전송 범위/);
-  assert.equal(hosts.length, 0);
-  config = { ...config, consentVersion: 2 };
   await voice.start({ sessionId, inputEpoch, startedAt: now });
   const { runId } = await voice.connect({
     inputEpoch,

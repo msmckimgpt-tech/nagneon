@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import type { State } from './types';
-import { AudioStorageSettings } from './AudioStorageSettings';
 import { MicrophoneSettings } from './MicrophoneSettings';
 
 export function NativeAudioSettings({ state, disabled }: { state: State; disabled: boolean }) {
@@ -69,9 +68,8 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
         {mode === 'remote' && (
           <>
             <p>
-              이 설정을 적용하면 나그네온의 방송 시작 버튼으로 마이크와 전용 음성 연결이 함께
-              시작됩니다. 방송 중에는 마이크 연결 버튼으로 다시 켤 수 있습니다. ChatGPT 앱을 직접
-              조작하거나 전달 명령을 말할 필요가 없습니다. GPT의 답변 소리는 재생하지 않습니다.
+              마이크를 미리 선택하면 방송 시작과 함께 연결합니다. 방송 중에도 마이크 목록에서
+              켜고 끄거나 바꿀 수 있습니다. GPT의 답변 소리는 재생하지 않습니다.
             </p>
             <p className="field-note">
               기존 ChatGPT 구독 포함량을 사용합니다. API 키와 별도 결제는 필요하지 않습니다.
@@ -80,12 +78,11 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
             </p>
             <p className="field-note">
               관객은 마이크 발언, 선택한 게임 화면, 게임·시스템 소리 속 발언을 함께 참고합니다.
-              게임·시스템 소리는 방송과 함께 연결되며 별도로 끄지 않습니다. 다른 앱의
+              게임 방송에서는 게임·시스템 소리도 함께 연결됩니다. 다른 앱의
               알림·음악·통화도 Windows 출력 소리에 포함됩니다. 다른 창의 화면은 보내지 않습니다.
             </p>
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+            <label className="set-check">
               <input
-                style={{ width: 'auto', flexShrink: 0 }}
                 type="checkbox"
                 checked={consent}
                 onChange={(event) => setConsent(event.target.checked)}
@@ -96,10 +93,10 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
               </span>
             </label>
             <p className="field-note">
-              마이크를 끄면 마이크 전송을 중단합니다. 방송을 종료하거나 AI 대시보드에서 원음 이해를
-              차단하면 두 소리의 전송과 관객 반영을 중단합니다. 복구용 원음은 이 PC에 보관하며 아래
-              보관 설정에 따라 정리합니다. 이미 전송된 데이터는 회수할 수 없으며 제공처의 데이터
-              처리 조건이 적용됩니다.
+              마이크를 끄면 마이크 전송을 중단합니다. 방송을 종료하거나 상단 AI 상태 버튼에서 AI
+              호출을 차단하면 두 소리의 전송과 관객 반영을 중단합니다. 복구용 원음은 이 PC에 임시
+              보관하며 정해진 보관 주기에 따라 자동 정리됩니다. 이미 전송된 데이터는 회수할 수
+              없으며 제공처의 데이터 처리 조건이 적용됩니다.
             </p>
           </>
         )}
@@ -112,7 +109,6 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
         </button>
         <p role="status">
           {message ||
-            current.error ||
             (current.active
               ? stages[current.stage || 'listening']
               : mode === 'remote'
@@ -126,7 +122,6 @@ export function NativeAudioSettings({ state, disabled }: { state: State; disable
           </p>
         )}
       </fieldset>
-      <AudioStorageSettings running={state.running} />
     </>
   );
 }

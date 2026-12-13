@@ -271,22 +271,22 @@ export function ProviderRouting({ state, disabled }: { state: State; disabled: b
                     <option value="chat-completions">Chat Completions</option>
                   </select>
                 </label>
-                <label>
+                <label className="set-check">
                   <input
                     type="checkbox"
                     checked={!!c.provider.vision}
                     onChange={(e) => provider(c, { vision: e.target.checked })}
                   />
-                  화면 입력 지원
+                  <span>화면 입력 지원</span>
                 </label>
                 {c.provider.protocol !== 'chat-completions' && (
-                  <label>
+                  <label className="set-check">
                     <input
                       type="checkbox"
                       checked={!!c.provider.webSearch}
                       onChange={(e) => provider(c, { webSearch: e.target.checked })}
                     />
-                    웹 검색 도구 지원
+                    <span>웹 검색 도구 지원</span>
                   </label>
                 )}
                 <p className="field-note">

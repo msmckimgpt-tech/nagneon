@@ -215,9 +215,17 @@ export function runAiAttempt(args, backend, signal, call, connection = '') {
 }
 
 export class AiControl {
-  constructor({ data = emptyAiControl(), save = () => {}, now = Date.now } = {}) {
+  constructor({
+    data = emptyAiControl(),
+    save = () => {},
+    scheduleSave = null,
+    flush = null,
+    now = Date.now,
+  } = {}) {
     this.data = AiControlData.parse(data);
     this.save = save;
+    this.scheduleSave = scheduleSave;
+    this.flushSave = flush || (() => null);
     this.now = now;
     this.operations = new Map();
     this.generation = new Map();
@@ -239,20 +247,35 @@ export class AiControl {
   time() {
     return Math.max(this.now(), this.data.clock);
   }
-  mutate(edit) {
+  mutate(edit, { immediate = false } = {}) {
     const next = structuredClone(this.data);
     edit(next);
     next.clock = this.time();
-    try {
-      const valid = AiControlData.parse(next);
-      this.save(valid);
-      this.data = valid;
-    } catch {
+    const valid = AiControlData.parse(next);
+    this.data = valid;
+    const clearStorageError = () => {
+      if (this.storageError) {
+        this.storageError = '';
+        this.onChange();
+      }
+    };
+    const markStorageError = () => {
       this.storageError =
-        'AI 사용 기록을 저장하지 못해 새 호출을 차단했습니다. 저장 공간과 권한을 확인한 뒤 앱을 다시 시작하세요.';
-      for (const op of this.operations.values()) op.controller.abort(blocked(this.storageError));
+        'AI 사용 통계를 저장하지 못해 파일 기록을 보류했습니다. 실시간 방송과 채팅은 계속 유지됩니다.';
       this.onChange();
-      throw blocked(this.storageError);
+    };
+    try {
+      if (!immediate && this.scheduleSave) {
+        this.scheduleSave(valid, {
+          onCommit: clearStorageError,
+          onError: markStorageError,
+        });
+      } else {
+        this.save(valid);
+        clearStorageError();
+      }
+    } catch {
+      markStorageError();
     }
   }
   reason(id) {
@@ -260,7 +283,6 @@ export class AiControl {
       p = this.data.policy,
       ctx = this.context();
     if (!f) return '등록되지 않은 AI 기능은 실행할 수 없습니다.';
-    if (this.storageError) return this.storageError;
     if (this.closed) return '앱 종료로 AI 호출을 차단했습니다.';
     if (p.paused) return 'AI 호출을 모두 차단한 상태입니다.';
     if (!p.features[id]) return '이 AI 기능의 실행 허용이 꺼져 있습니다.';
@@ -272,8 +294,6 @@ export class AiControl {
       !ctx.social?.enabled
     )
       return '기존 설정에서 커뮤니티 자동 활동을 껐습니다.';
-    if (id === 'culture' && ctx.settings?.memesEnabled === false)
-      return '기존 설정에서 문화·밈 사용을 껐습니다.';
     return '';
   }
   allowed(id) {
@@ -286,10 +306,13 @@ export class AiControl {
   update(value) {
     const patch = AiPolicyPatch.parse(value),
       before = this.data.policy;
-    this.mutate((d) => {
-      d.policy = { ...d.policy, ...patch, features: { ...d.policy.features, ...patch.features } };
-      if (patch.rates) backfillPrices(d);
-    });
+    this.mutate(
+      (d) => {
+        d.policy = { ...d.policy, ...patch, features: { ...d.policy.features, ...patch.features } };
+        if (patch.rates) backfillPrices(d);
+      },
+      { immediate: true },
+    );
     const affected = features.filter((f) => this.reason(f.id)).map((f) => f.id);
     for (const id of affected) this.generation.set(id, (this.generation.get(id) || 0) + 1);
     for (const op of this.operations.values())
@@ -498,9 +521,20 @@ export class AiControl {
       },
     });
   }
+  flush() {
+    try {
+      return this.flushSave();
+    } catch {
+      this.storageError =
+        'AI 사용 통계를 저장하지 못해 파일 기록을 보류했습니다. 실시간 방송과 채팅은 계속 유지됩니다.';
+      this.onChange();
+      return null;
+    }
+  }
   close() {
     this.closed = true;
     for (const op of this.operations.values()) op.controller.abort(cancelled());
+    this.flush();
   }
   aggregate(period) {
     const ctx = this.context(),
@@ -538,20 +572,8 @@ export class AiControl {
         ...f,
         enabled: !!this.data.policy.features[f.id],
         reason: this.reason(f.id),
-        ready:
-          f.id === 'culture'
-            ? !!ctx.settings?.cultureDomains?.length
-            : f.id === 'remote-stt'
-              ? !ctx.localSpeech
-              : true,
-        nextAt:
-          f.id === 'community'
-            ? ctx.community?.nextAt || null
-            : f.id === 'culture'
-              ? ctx.culture?.sources?.length
-                ? Math.min(...ctx.culture.sources.map((s) => s.nextAt))
-                : null
-              : null,
+        ready: f.id === 'remote-stt' ? !ctx.localSpeech : true,
+        nextAt: f.id === 'community' ? ctx.community?.nextAt || null : null,
       })),
       usage: {
         today: this.aggregate('today'),

@@ -1,4 +1,4 @@
-export const VIDEO_SAMPLE_MS=500;
+export const VIDEO_SAMPLE_MS=800;
 export const VIDEO_WINDOW_MS=16000;
 export const VIDEO_MAX_FRAMES=8;
 export const VIDEO_FRAME_CHARS=320000;

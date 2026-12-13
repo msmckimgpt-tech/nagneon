@@ -623,20 +623,19 @@ for (const Voice of [SubscriptionVoice, SubscriptionSound]) {
   });
 }
 
-for (const withStopFailures of [true, false]) {
+for (const failureMode of ['generic', 'abort']) {
   test(
-    withStopFailures
-      ? 'raw storage failure attempts both stops and preserves the three original errors through close'
-      : 'raw storage AbortError remains a storage failure through close',
+    failureMode === 'generic'
+      ? 'raw storage failure decouples from live listening instead of stopping voice inputs'
+      : 'raw storage AbortError decouples cleanly and allows service close without stopping inputs',
     async (t) => {
       const dir = await directory(t),
         gate = barrier(),
         inputEpoch = randomUUID();
-      const raw = withStopFailures
+      const raw =
+        failureMode === 'generic'
           ? new Error('synthetic raw storage failure')
-          : new DOMException('synthetic raw storage failure', 'AbortError'),
-        native = new Error('synthetic native stop failure'),
-        sound = new Error('synthetic system stop failure');
+          : new DOMException('synthetic raw storage failure', 'AbortError');
       const append = SpeechRecoveryStore.prototype.append;
       SpeechRecoveryStore.prototype.append = async function (entry) {
         if (entry.inputEpoch !== inputEpoch) return append.call(this, entry);
@@ -655,19 +654,16 @@ for (const withStopFailures of [true, false]) {
         provider: { status: () => ({ configured: true }) },
       });
       clearInterval(service.studio.timer);
-      // Capture has its own validation regressions. Isolate a storage failure
-      // here without triggering the earlier capture-invalid stop.
       service.nativeAudio.capture = () => {};
       const stopped = [];
-      for (const [name, owner, failure] of [
-        ['native', service.nativeAudio, native],
-        ['sound', service.subscriptionSound, sound],
+      for (const [name, owner] of [
+        ['native', service.nativeAudio],
+        ['sound', service.subscriptionSound],
       ]) {
         const stop = owner.stop.bind(owner);
         owner.stop = (reason) => {
           if (reason !== 'storage-error') return stop(reason);
           stopped.push(name);
-          if (withStopFailures) throw failure;
           return Promise.resolve();
         };
       }
@@ -681,18 +677,8 @@ for (const withStopFailures of [true, false]) {
         frameCount: 1600,
         data: Buffer.alloc(3200, 4),
       });
-      const expected = withStopFailures ? [raw, native, sound] : [raw];
-      const flatten = (e) => (e instanceof AggregateError ? e.errors.flatMap(flatten) : [e]);
-      const containsOriginals = (e) => {
-        const errors = flatten(e);
-        return expected.every((original) => errors.includes(original));
-      };
       await gate.entered;
       const closing = service.close();
-      // Attach rejection handlers before releasing the operation.
-      const rawResult = assert.rejects(writing, containsOriginals);
-      const closeResult = assert.rejects(closing, containsOriginals);
-      const outcomes = Promise.allSettled([rawResult, closeResult]);
       closed = closing.catch(() => {});
       let done = false;
       void closed.then(() => {
@@ -703,12 +689,14 @@ for (const withStopFailures of [true, false]) {
         assert.equal(done, false);
       } finally {
         gate.release();
-        await Promise.allSettled([writing, closing]);
-        await outcomes;
+        const [writeOutcome, closeOutcome] = await Promise.allSettled([writing, closing]);
+        assert.equal(writeOutcome.status, 'fulfilled');
+        assert.equal(writeOutcome.value.degraded, true);
+        assert.equal(writeOutcome.value.durableThrough, 1600);
+        assert.equal(closeOutcome.status, 'fulfilled');
       }
-      await rawResult;
-      await closeResult;
-      assert.deepEqual(stopped, ['native', 'sound']);
+      assert.deepEqual(stopped, []);
+      assert.equal(service.nativeAudio.storageWarning, raw.message);
       assert.equal(service.nativeAudio.closed, true);
       assert.equal(service.subscriptionSound.closed, true);
     },

@@ -98,7 +98,7 @@ finally { if ($script:fixturePointerLock) { $script:fixturePointerLock.Dispose()
     ['asar-tamper', /hash mismatch/], ['exe-tamper', /hash mismatch/], ['asar-offset', /capability bounds/],
     ['asar-unpacked', /packed/], ['source-tamper', /changed/], ['destination-tamper', /changed/], ['destination-extra', /changed/],
     ['late-package-change', /changed/], ['late-profile-change', /changed/], ['entrypoint-write-failure', /entrypoint write failure/],
-    ['pointer-write-failure', /used by another process|being used|cannot access/i],
+    ['pointer-write-failure', /used by another process|being used|cannot access|다른 프로세스에서 사용|액세스할 수 없습니다/i],
     ['restore-target-locked', /Synthetic rollback failure.*Unrestored entrypoints/],
   ];
   for (const [scenario, error] of scenarios) await t.test(scenario, async () => {
@@ -182,13 +182,23 @@ finally { if ($script:fixturePointerLock) { $script:fixturePointerLock.Dispose()
       const inspected = inspect();
       assert.equal(inspected.status, 0, inspected.stdout + inspected.stderr);
       assert.equal(JSON.parse(inspected.stdout).profile.replaceAll('\\','/'), profile.replaceAll('\\','/'));
+      const guiLauncher = join(install, 'Nagneon.exe');
+      assert.equal(existsSync(guiLauncher), true, 'Fixed WinExe GUI launcher was not created.');
+      const guiPe = await readFile(guiLauncher);
+      assert.equal(guiPe.readUInt16LE(guiPe.readInt32LE(0x3c) + 0x5c), 2, 'Installed root Nagneon.exe must be WinExe GUI.');
+      assert.equal(existsSync(join(install, 'Start-Nagneon.cmd')), false, 'Legacy Start-Nagneon.cmd should be removed from install root.');
+      assert.equal(existsSync(join(pointer.backup, 'Start-Nagneon.cmd')), true, 'Legacy Start-Nagneon.cmd must be preserved in backup.');
+      const guiEnv = { ...process.env, APPDATA: join(folder, 'roaming'), LOCALAPPDATA: join(folder, 'local') };
+      assert.equal(spawnSync(guiLauncher, ['--check-only', '--no-dialog'], { encoding: 'utf8', windowsHide: true, timeout: 15000, env: guiEnv }).status, 0);
       if (scenario === 'reader5-marker5') {
         await writeFile(join(profile, 'data/profile-format.json'), JSON.stringify({ minReader: 6, minAppVersion: '0.1.18' }));
         assert.equal(inspect().status, 1);
+        assert.equal(spawnSync(guiLauncher, ['--check-only', '--no-dialog'], { encoding: 'utf8', windowsHide: true, timeout: 15000, env: guiEnv }).status, 1);
         await writeFile(join(profile, 'data/profile-format.json'), JSON.stringify(marker));
         const copiedArchive = join(dirname(join(install, pointer.executable)), 'resources/app.asar');
         await writeFile(copiedArchive, 'tampered after installation');
         assert.equal(inspect().status, 1);
+        assert.equal(spawnSync(guiLauncher, ['--check-only', '--no-dialog'], { encoding: 'utf8', windowsHide: true, timeout: 15000, env: guiEnv }).status, 1);
       }
     }
     if (scenario === 'late-profile-change') {

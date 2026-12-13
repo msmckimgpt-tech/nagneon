@@ -153,30 +153,9 @@ export function tickAutonomousPresence(audience, settings, now) {
       const targetStimulation = recent ? state.signalStimulation : 0;
       state.stimulation += (targetStimulation - state.stimulation) * (1 - Math.exp(-dt / 90));
       state.switchInterest *= Math.exp(-dt / 180);
-      const rates = departureRates(traits, {
-        seconds: state.seconds, affinity: member.affinity,
-        peers: peerSupport(member, visible), stimulation: state.stimulation,
-        engagement: recent ? state.engagement : 0,
-        switchInterest: state.switchInterest, satisfied: state.satisfiedUntil > state.seconds,
-      });
-      // Integrate one exponential clock instead of a new lottery every UI tick.
-      const eligibleSeconds = Math.max(0, state.seconds - Math.max(oldSeconds, PRESENCE_GRACE_SECONDS));
-      state.hazard += Object.values(rates).reduce((a, b) => a + b, 0) * eligibleSeconds;
-      if (state.hazard >= state.target && eligibleSeconds > 0) {
-        const reason = selectReason(p.id, state, rates);
-        // Finishing a particular goal is not proof of an all-day obligation.
-        // A satisfied visitor may browse again; genuine schedule exits stay done.
-        const mayReturn = reason !== 'personal-schedule';
-        const minutes = reason === 'rest' ? 4 : reason === 'overstimulated' ? 6 : reason === 'exploring' ? 2 : 10;
-        member.presenceMemory.departures++;
-        member.presenceMemory.cooldownSeconds = (minutes + 6 * unit(p.id, `${state.salt}:cooldown`)) * 60;
-        member.presenceMemory.lastDeparture = { at: now, reason, watchedSeconds: state.seconds, mayReturn };
-        state = { ...state, closed: true, done: !mayReturn, returnHazard: 0,
-          returnTarget: threshold(p.id, `${state.salt}:return`) };
-        transition(p.id, 'away');
-        // An internal operational record, never a forged public farewell or mind reading.
-        events.push(`${p.name} ${mayReturn ? '자리 비움' : '시청 마침'} · 관계와 기록은 유지됩니다.`);
-      } else if (state.phaseSeconds >= 60) {
+      // Under always-present policy, enabled met viewers stay in the room and
+      // alternate attention between active chatting and lurking instead of leaving.
+      if (state.phaseSeconds >= 60) {
         const fatigue = clamp(state.seconds / traits.typicalSeconds - .5);
         const rate = presence[p.id] === 'active'
           ? (.0005 + settings.lurkRatio * .001 + fatigue * .001 + state.stimulation * .0003) * (1.2 - traits.sociability * .5)
@@ -193,9 +172,10 @@ export function tickAutonomousPresence(audience, settings, now) {
       if (state && !state.closed) state = null;
       state ||= { closed: true, done: false, traits, returnHazard: 0,
         returnTarget: threshold(p.id, `opening-return:${audience.lastStart}:${memory.visits}`) };
+      state.done = false;
       const cooldown = member.presenceMemory.cooldownSeconds;
       member.presenceMemory.cooldownSeconds = Math.max(0, cooldown - gap);
-      if (!state.done && member.presenceMemory.cooldownSeconds === 0) {
+      if (member.presenceMemory.cooldownSeconds === 0) {
         const eligibleSeconds = Math.max(0, gap - cooldown);
         state.returnHazard += eligibleSeconds * (.00025 + traits.returnInterest * .0008 + clamp(member.affinity) * .00035);
         if (state.returnHazard >= state.returnTarget) {

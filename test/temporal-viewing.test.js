@@ -43,7 +43,7 @@ test('sampler is independent of inference, ignores frozen playback and stops aft
   const canvases=[];const canvas=()=>{const value={width:0,height:0,getContext:()=>({drawImage:()=>{},getImageData:()=>({data:new Uint8ClampedArray(32*18*4).fill(serial++)})}),toDataURL:()=>a};canvases.push(value);return value;};
   const stop=startTemporalCapture(video,ring,e=>{throw e;},{now:()=>at,canvas,encode:async()=>a,schedule:fn=>{tick=fn;return 1;},cancel:()=>disposed=true});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(ring.samples.length,1);assert.equal(canvases[0].width,960);assert.equal(canvases[0].height,540);
+  assert.equal(ring.samples.length,1);assert.equal(canvases[0].width,640);assert.equal(canvases[0].height,360);
   for(let i=0;i<10;i++){at+=500;video.currentTime+=.5;tick();await new Promise(resolve=>setImmediate(resolve));}assert.equal(ring.samples.length,11);
   at+=3000;tick();assert.equal(ring.window(at),undefined,'a stuck decoder must not receive fresh wall timestamps');
   ring.reset();video.currentTime+=1;tick();assert.equal(ring.samples.length,0);stop();assert.equal(disposed,true);assert.equal(canvases[0].width,0);
@@ -83,7 +83,7 @@ test('exact static spans use only boundary images without dropping small brief c
   assert.equal(ring.window(116000).frames.length,2);
   assert.deepEqual(ring.window(116000).frames.at(-1).still,{since:100000,samples:33});
   ring.reset(randomUUID(),randomUUID());for(let i=0;i<33;i++)ring.add(img(String(i)),100000+i*500,i===17?.006:0);
-  const frames=ring.window(116000).frames;assert.ok(frames.some(f=>f.at===108000));assert.ok(frames.some(f=>f.at===108500));assert.equal(frames.length,8);
+  const frames=ring.window(116000).frames;assert.ok(frames.some(f=>f.at===108000));assert.ok(frames.some(f=>f.at===108500));assert.equal(frames.length,4);
 });
 
 test('late viewers receive no pre-entry action through shared image attachments or game memory',async t=>{

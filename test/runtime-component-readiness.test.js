@@ -146,13 +146,13 @@ test('inspection detects same-size corruption without repairing or deleting file
 
 test('an incomplete installed directory is not ready and other installed components still recover', async (t) => {
   const f = await fixture(t);
-  await rm(f.file('sound'));
+  await rm(f.file('microphone'));
   const manager = f.manager();
   await manager.inspectInstalled();
-  assert.deepEqual(statuses(manager), { ...allReady, sound: 'error' });
+  assert.deepEqual(statuses(manager), { ...allReady, microphone: 'error' });
   assert.deepEqual(f.downloads, []);
-  await manager.prepare('sound');
-  assert.deepEqual(f.downloads, ['sound']);
+  await manager.prepare('microphone');
+  assert.deepEqual(f.downloads, ['microphone']);
   assert.deepEqual(statuses(manager), allReady);
 });
 

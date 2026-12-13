@@ -45,7 +45,7 @@ test('global capacity bounds concurrent epochs and survives a restart without ev
   assert.equal((await restarted.append(entry())).duplicate, true);
 });
 
-test('active broadcasts retain old chunks; capacity failure and stop never silently delete them', async (t) => {
+test('active broadcasts protect recent safety window but FIFO-evict expired chunks instead of halting', async (t) => {
   let now = Date.now(),
     active = true;
   const { store } = await fixture(t, {
@@ -54,15 +54,20 @@ test('active broadcasts retain old chunks; capacity failure and stop never silen
     policy: () => ({ retentionHours: 1, maxBytes: 3200 }),
   });
   await store.append(entry());
-  now += 2 * 3600000;
-  assert.deepEqual(await store.sweep(), []);
-  assert.equal((await store.list())[0].active, true);
-  await assert.rejects(store.remove(sessionId, inputEpoch), /방송 중/);
+  // Inside safety window (10m < 15m): still protected -> simultaneous append hits SPEEHC_STORAGE_FULL
+  now += 10 * 60000;
   await assert.rejects(store.append({ ...entry(), sequence: 2, startFrame: 1600 }), {
     code: 'SPEECH_STORAGE_FULL',
   });
+  await assert.rejects(store.remove(sessionId, inputEpoch), /방송 중/);
   assert.equal((await store.readRange(sessionId, inputEpoch, 0, 1600)).length, 3244);
+  // Past safety/retention window (2h > 1h): FIFO-evicted during active broadcast so new chunks succeed
+  now += 2 * 3600000;
+  const second = await store.append({ ...entry(), sequence: 2, startFrame: 1600 });
+  assert.equal(second.durableThrough, 3200);
+  assert.equal((await store.readRange(sessionId, inputEpoch, 1600, 3200)).length, 3244);
   active = false;
+  now += 2 * 3600000;
   assert.equal((await store.sweep()).length, 1);
   assert.equal((await store.status()).usedBytes, 0);
 });
@@ -113,8 +118,8 @@ test('directory junctions cannot redirect manual deletion or capture outside the
 
 test('retention settings accept bounded choices only', () => {
   assert.deepEqual(SpeechRetentionConfig.parse(defaultSpeechRetention()), {
-    retentionHours: 24,
-    maxBytes: 2 * 1024 ** 3,
+    retentionHours: 1,
+    maxBytes: 256 * 1024 ** 2,
   });
   assert.throws(() => SpeechRetentionConfig.parse({ retentionHours: 0, maxBytes: Infinity }));
   assert.throws(() =>

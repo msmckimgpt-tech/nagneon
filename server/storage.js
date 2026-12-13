@@ -1,9 +1,9 @@
-import { existsSync, readFileSync, readdirSync, writeSync, renameSync, mkdirSync, unlinkSync, copyFileSync, openSync, fsyncSync, closeSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeSync, renameSync, mkdirSync, unlinkSync, copyFileSync, openSync, fsyncSync, closeSync } from 'node:fs';
 import { resolve, dirname, basename } from 'node:path';
 
 // 기본 파일시스템 어댑터. 테스트에서 특정 메서드만 교체해 실패를 재현할 수 있도록
 // 생성자 옵션 fs 로 부분 덮어쓰기가 가능하다.
-const nodeFs = { existsSync, readFileSync, readdirSync, writeSync, renameSync, mkdirSync, unlinkSync, copyFileSync, openSync, fsyncSync, closeSync };
+const nodeFs = { existsSync, readFileSync, readdirSync, statSync, writeSync, renameSync, mkdirSync, unlinkSync, copyFileSync, openSync, fsyncSync, closeSync };
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const windowsRenameDelays = [10, 20, 40];
 const renameWait = process.platform === 'win32' ? new Int32Array(new SharedArrayBuffer(4)) : null;
@@ -32,6 +32,10 @@ export class JsonStore {
     this._backupRe = new RegExp('^' + escapeRegExp(this._base) + '\\.bak\\.(\\d+)$');
     this.fs = { ...nodeFs, ...fs };
     this._cache = null;            // 마지막으로 검증된 데이터(내부 캐시)
+    this._primaryStat = null;      // 마지막으로 검증된 기본 파일의 stat(mtimeMs, size)
+    this._pendingTimer = null;
+    this._pendingValue = null;
+    this._pendingHooks = [];
     this._preserveCorrupt = false; // load 가 손상 기본 파일을 감지하면 다음 save 에서 보존
     this.warnings = [];
     this.recoveredFrom = null;
@@ -48,7 +52,11 @@ export class JsonStore {
     let primaryError = null;
     if (primaryRaw !== null) {
       const parsed = this._parse(primaryRaw);
-      if (parsed.ok) { this._cache = parsed.value; return structuredClone(parsed.value); }
+      if (parsed.ok) {
+        this._cache = parsed.value;
+        this._recordStat();
+        return structuredClone(parsed.value);
+      }
       primaryError = parsed.error;
     }
     if (this.forbidRecovery) throw new Error('기본 저장 파일을 자동 복구할 수 없습니다. 삭제 기록 보존을 위해 원본과 백업을 확인하세요.');
@@ -82,6 +90,7 @@ export class JsonStore {
   // value 를 검증 후 원자적으로 저장한다. 검증 실패 시 디스크를 전혀 건드리지 않고 던진다.
   // 이전에 손상으로 복구했다면 손상 원본을 보존한 뒤 새 데이터를 커밋한다.
   save(value) {
+    this.cancelPending();
     const validated = this._validate(structuredClone(value)); // 사본을 검증해 호출자 변형을 격리
     if (validated === undefined) throw new Error('validate 함수가 검증된 데이터를 반환하지 않았습니다.');
     const json = JSON.stringify(validated, null, 2);
@@ -92,6 +101,7 @@ export class JsonStore {
       const raw = this._read(this.file, null);
       if (raw !== null && raw.equals(Buffer.from(json, 'utf8'))) {
         this._cache = validated;
+        this._recordStat();
         return structuredClone(validated);
       }
     }
@@ -105,13 +115,65 @@ export class JsonStore {
       }
       this._commitTemp(); // 원자적 커밋
     } catch (e) {
+      this._primaryStat = null;
       this._safeUnlink(this._tmp);
       throw e;
     }
     this._syncDir();
     this._cache = validated;
+    this._recordStat();
     this._preserveCorrupt = false;
     return structuredClone(validated);
+  }
+
+  scheduleSave(value, delayMs = 250, { onCommit, onError } = {}) {
+    const validated = this._validate(structuredClone(value));
+    if (validated === undefined) throw new Error('validate 함수가 검증된 데이터를 반환하지 않았습니다.');
+    if (delayMs <= 0 || this._preserveCorrupt) {
+      const saved = this.save(validated);
+      onCommit?.(saved);
+      return saved;
+    }
+    this._pendingValue = validated;
+    if (onCommit || onError) this._pendingHooks.push({ onCommit, onError });
+    if (!this._pendingTimer) {
+      this._pendingTimer = setTimeout(() => {
+        this._pendingTimer = null;
+        this.flush({ throwOnError: false });
+      }, delayMs);
+      this._pendingTimer.unref?.();
+    }
+    return structuredClone(validated);
+  }
+
+  flush({ throwOnError = true } = {}) {
+    if (this._pendingTimer) {
+      clearTimeout(this._pendingTimer);
+      this._pendingTimer = null;
+    }
+    const pending = this._pendingValue;
+    const hooks = this._pendingHooks;
+    this._pendingValue = null;
+    this._pendingHooks = [];
+    if (pending === null) return null;
+    try {
+      const saved = this.save(pending);
+      for (const hook of hooks) hook.onCommit?.(saved);
+      return saved;
+    } catch (error) {
+      for (const hook of hooks) hook.onError?.(error);
+      if (throwOnError) throw error;
+      return null;
+    }
+  }
+
+  cancelPending() {
+    if (this._pendingTimer) {
+      clearTimeout(this._pendingTimer);
+      this._pendingTimer = null;
+    }
+    this._pendingValue = null;
+    this._pendingHooks = [];
   }
 
   _bakPath(n) { return this.file + '.bak.' + n; }
@@ -144,7 +206,29 @@ export class JsonStore {
     } catch (e) { return { ok: false, error: e }; }
   }
 
+  _recordStat() {
+    if (typeof this.fs.statSync !== 'function') {
+      this._primaryStat = null;
+      return;
+    }
+    try {
+      const st = this.fs.statSync(this.file);
+      this._primaryStat = { mtimeMs: st.mtimeMs, size: st.size };
+    } catch {
+      this._primaryStat = null;
+    }
+  }
+
   _primaryIsValid() {
+    if (this._cache !== null && this._primaryStat && typeof this.fs.statSync === 'function') {
+      try {
+        const st = this.fs.statSync(this.file);
+        if (st.mtimeMs === this._primaryStat.mtimeMs && st.size === this._primaryStat.size)
+          return true;
+      } catch {
+        this._primaryStat = null;
+      }
+    }
     const raw = this._read(this.file);
     return raw !== null && this._parse(raw).ok;
   }

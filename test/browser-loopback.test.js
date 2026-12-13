@@ -89,9 +89,9 @@ test('busy fixed ports do not silently move and startup failure closes initializ
   const closed=[];
   await assert.rejects(startServer({port:occupied.address().port,persist:false,localSpeech:false,
     provider:{status:()=>({configured:true})},
-    speechWorker:{close:()=>closed.push('speech')},soundWorker:{close:()=>closed.push('sound')},
+    speechWorker:{close:()=>closed.push('speech')},
   }),{code:'EADDRINUSE'});
-  assert.deepEqual(closed.sort(),['sound','speech']);
+  assert.deepEqual(closed,['speech']);
   assert.equal(occupied.listening,true);
 });
 

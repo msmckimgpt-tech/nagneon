@@ -10,9 +10,7 @@ import { downloadRuntimePack } from './runtime-download.js';
 
 const features = {
   microphone: ['audio', 'microphone'],
-  sound: ['audio', 'sound'],
   clips: ['audio'],
-  perception: ['audio', 'sound', 'microphone'],
 };
 const labels = {
   audio: '공통 음성 처리',

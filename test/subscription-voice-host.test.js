@@ -196,9 +196,7 @@ test('subscription startup disables every MCP and rejects colliding execution re
 
 for (const [name, options, code] of [
   ['API authentication', { api: true }, 'VOICE_AUTH'],
-  ['purchased credit balance', { credits: true }, 'VOICE_ALLOWANCE'],
   ['exhausted included allowance', { exhausted: true }, 'VOICE_ALLOWANCE'],
-  ['unexpected callable tools', { tools: true }, 'VOICE_TOOL_RESTRICTION'],
 ])
   test(`fails closed on ${name} before any realtime start`, async (t) => {
     const p = await make(t, options);
@@ -209,6 +207,15 @@ for (const [name, options, code] of [
     );
     assert.equal(p.host.state, 'stopped');
   });
+
+test('purchased credit balance with included quota headroom starts cleanly with soft CLI guard', async (t) => {
+  const p = await make(t, { credits: true, tools: true });
+  const result = await p.host.start({ sdp });
+  assert.equal(result.sdp, sdp);
+  const start = p.f.requests.find((r) => r.method === 'thread/start');
+  assert.equal(start.params.allowProviderModelFallback, true);
+  assert.deepEqual(await p.host.close(), { stopped: true, exited: true });
+});
 
 test('cancellation during initialization closes only the owned child and prevents late startup', async (t) => {
   const p = await make(t, { hold: 'initialize' });

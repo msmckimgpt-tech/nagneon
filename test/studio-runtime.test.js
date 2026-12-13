@@ -21,7 +21,7 @@ test('server runtime publishes all connection and onboarding state through the s
   for(const action of ['start','stop']){
     const response=await fetch(app.url+'/api/'+action,{method:'POST',headers});assert.equal(response.status,200);
     const state=await response.json();assert.equal(state.running,action==='start');
-    for(const key of ['onboarding','tutorial','connectionProbe','obsInput','debug','externalChat'])assert.ok(state[key],key);
+    for(const key of ['onboarding','connectionProbe','obsInput','debug','externalChat'])assert.ok(state[key],key);
     assert.equal(JSON.stringify(state).includes(app.accessToken),false);
   }
 });

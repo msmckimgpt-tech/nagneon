@@ -1,5 +1,6 @@
 import {
   mkdirSync,
+  readdirSync,
   realpathSync,
   readFileSync,
   writeFileSync,
@@ -19,6 +20,35 @@ import {
   assertSupportedProfileFormat,
   writeProfileFormat,
 } from './profile-capabilities.js';
+function pruneExitedWriterLocks(root) {
+  try {
+    for (const entry of readdirSync(root, { withFileTypes: true })) {
+      if (
+        !entry.isDirectory() ||
+        entry.isSymbolicLink() ||
+        !/^\.nagneon-writer-exited-[a-f0-9-]{36}$/.test(entry.name)
+      )
+        continue;
+      const dir = resolve(root, entry.name);
+      try {
+        const children = readdirSync(dir, { withFileTypes: true });
+        if (
+          !children.every(
+            (child) => child.isFile() && !child.isSymbolicLink() && child.name === 'owner.json',
+          )
+        )
+          continue;
+        for (const child of children) unlinkSync(resolve(dir, child.name));
+        rmdirSync(dir);
+      } catch {
+        // Best-effort dead-lock cleanup must never block lock acquisition.
+      }
+    }
+  } catch {
+    // Best-effort dead-lock cleanup must never block lock acquisition.
+  }
+}
+
 export function ownProfileWriter(dataDir) {
   mkdirSync(dataDir, { recursive: true });
   const root = realpathSync(dataDir),
@@ -63,6 +93,7 @@ export function ownProfileWriter(dataDir) {
     rmdirSync(lock);
     throw e;
   }
+  pruneExitedWriterLocks(root);
   let released = false;
   const release = () => {
     if (released) return;

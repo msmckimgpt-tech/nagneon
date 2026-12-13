@@ -22,10 +22,10 @@ test('shared runtime preparation deduplicates downloads and one cancelled consum
   const {manager,calls}=await fixture(async({component,signal})=>{if(component.id==='audio'){audioSignal=signal;await gate;signal.throwIfAborted();}});
   const first=new AbortController(),second=new AbortController();
   const mic=manager.prepare('microphone',first.signal,'cpu');const micFailure=assert.rejects(mic);
-  const sound=manager.prepare('sound',second.signal);
+  const clipAudio=manager.prepare('clips',second.signal);
   while(!audioSignal)await tick();first.abort();await micFailure;assert.equal(audioSignal.aborted,false);
-  release();await sound;assert.deepEqual(calls,['audio','sound']);
-  await manager.prepare('microphone',undefined,'gpu');assert.deepEqual(calls,['audio','sound','microphone','gpu']);
+  release();await clipAudio;assert.deepEqual(calls,['audio']);
+  await manager.prepare('microphone',undefined,'gpu');assert.deepEqual(calls,['audio','microphone','gpu']);
   await manager.close();assert.equal(manager.jobs.size,0);
 });
 
@@ -53,7 +53,7 @@ test('lightweight runtime resolves absent optional files while full bundles reta
   for(const file of ['codex/bin/codex.exe','speech/speech_worker.py','speech/clip_inspector.py','speech/clip_perception.py','sound/sound_worker.py']){await mkdir(join(resources,file,'..'),{recursive:true});await writeFile(join(resources,file),'fixture');}
   assert.throws(()=>packagedRuntime(resources),/실행 파일/);
   const runtime=packagedRuntime(resources,{cache:manager.cache,catalog:{format:'nagneon-runtime-catalog/1',components:[...manager.components.values()]}});
-  assert.match(runtime.speech.python,/installed/);assert.equal(runtime.speech.modelName,'medium');assert.equal(runtime.clips.python,runtime.sound.python);
+  assert.match(runtime.speech.python,/installed/);assert.equal(runtime.speech.modelName,'medium');assert.equal(runtime.clips.python,runtime.speech.python);
   await manager.close();
 });
 

@@ -19,7 +19,7 @@ export const defaults = {
   showStreamerMessages: true,
   overlayMode: 'private',
   communityActivityEnabled: true,
-  memesEnabled: true, cultureDomains: [],
+  memesEnabled: true,
   speechDevice: 'gpu',
   speechLatencyMode: 'fast',
   contextualTranscription: true,

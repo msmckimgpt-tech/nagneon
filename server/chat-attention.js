@@ -1,15 +1,38 @@
 // Explicit public projections: private donor identity never enters chat, model
 // context, overlays, or long-term conversation memories.
+export function donationTier(amount = 0) {
+  return amount >= 70 ? 3 : amount >= 30 ? 2 : 1;
+}
+
 export function publicDonation(entry){
-  return {id:entry.id,at:entry.at,kind:'donation',amount:entry.amount,text:entry.text,
-    anonymous:entry.anonymous===true,name:entry.anonymous?'익명의 관객':entry.name||'관객',
-    ...(entry.anonymous?{}:{personaId:entry.personaId})};
+  return {
+    id:entry.id,
+    at:entry.at,
+    kind:'donation',
+    amount:entry.amount,
+    text:entry.text,
+    anonymous:entry.anonymous===true,
+    name:entry.anonymous?'익명의 관객':entry.name||'관객',
+    tier:Number.isInteger(entry.tier)?entry.tier:donationTier(entry.amount),
+    combo:Number.isInteger(entry.combo)&&entry.combo>1?entry.combo:1,
+    ...(entry.anonymous?{}:{personaId:entry.personaId})
+  };
 }
 
 export function donationMessage(entry){
   const d=publicDonation(entry);
-  return {id:d.id,time:d.at,personaId:d.personaId||'anonymous',name:d.name,color:'#f8c86c',kind:'donation',text:d.text||'응원 포인트를 보냈어요.',
-    donation:{amount:d.amount,anonymous:d.anonymous}};
+  return {
+    id:d.id,
+    time:d.at,
+    personaId:d.personaId||'anonymous',
+    name:d.name,
+    color:d.tier===3?'#c7a4ff':'#f8c86c',
+    kind:'donation',
+    text:d.text||'응원 포인트를 보냈어요.',
+    donation:{amount:d.amount,anonymous:d.anonymous},
+    ...(d.tier>1?{donationTier:d.tier}:{}),
+    ...(d.combo>1?{donationCombo:d.combo}:{}),
+  };
 }
 
 export function chatAttention(history,persona,{now=Date.now(),addressViewers}={}){

@@ -31,7 +31,7 @@ const button = find(
   (node) =>
     ts.isJsxOpeningElement(node) &&
     node.tagName.getText(file) === 'button' &&
-    attribute(node, 'data-tutorial')?.initializer?.text === 'start',
+    attribute(node, 'data-action')?.initializer?.text === 'start',
 );
 const start = attribute(button, 'onClick').initializer.expression;
 const disabled = attribute(button, 'disabled').initializer.expression;
@@ -39,6 +39,7 @@ const action = find(
   (node) => ts.isVariableDeclaration(node) && node.name.getText(file) === 'action',
 ).initializer.arguments[0];
 const screen = find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'screen');
+const openSettings = find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'openSettings');
 const effect = (marker) =>
   find(
     (node) =>
@@ -52,6 +53,7 @@ const compiled = ts.transpileModule(
   `
 globalThis.action=${action.getText(file)};
 globalThis.screen=${screen.getText(file)};
+globalThis.openSettings=${openSettings.getText(file)};
 globalThis.startClick=${start.getText(file)};
 globalThis.startDisabled=()=>(${disabled.getText(file)});
 globalThis.captureReady=${captureReady.getText(file)};
@@ -258,18 +260,6 @@ test('a failed gaming start after capture also clears subscription pending', asy
   h.captureReady();
   await settle();
   assert.deepEqual(operations(h), ['capture-dialog', 'api:start']);
-  assert.equal(h.context.subscriptionStartPending.current, false);
-  assert.equal(h.context.broadcastAfterCapture.current, false);
-});
-
-test('tutorial rehearsal bypasses live consent and capture as before', async () => {
-  const h = harness({
-    category: 'gaming',
-    tutorial: true,
-    audio: { mode: 'remote', consent: false },
-  });
-  await h.click();
-  assert.deepEqual(operations(h), ['api:tutorial/rehearsal']);
   assert.equal(h.context.subscriptionStartPending.current, false);
   assert.equal(h.context.broadcastAfterCapture.current, false);
 });

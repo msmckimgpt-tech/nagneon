@@ -1,9 +1,11 @@
 import {SocialRuntimeData,migrateSocial} from './social-runtime-state.js';
 import {z} from 'zod';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,createHash} from 'node:crypto';
 import {Settings} from './schema.js';
 import {AudienceData,EconomyData} from './data-schema.js';
+import rules from '../shared/economy.json' with {type:'json'};
 const actor=z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/).refine(v=>!['__proto__','constructor','prototype'].includes(v));
+const reqKey=z.string().regex(/^[a-zA-Z0-9_-]{1,80}$/);
 
 // Roster, relationship state and point settlement share one JsonStore rename.
 // Legacy files are inputs to the first migration only; they remain untouched.
@@ -14,8 +16,8 @@ const CurrentWorldData=z.object({
     unlocks:z.record(actor,z.object({profile:z.boolean().optional(),relations:z.boolean().optional()})).default({}),
     receipts:z.record(z.string().uuid(),z.object({firstTutorial:z.boolean().optional(),status:z.enum(['pending','completed','failed']),cost:z.number().int().nonnegative(),at:z.number(),source:z.object({path:z.enum(['points','broadcast','clip','community']),key:z.string(),label:z.string(),clipId:z.string().optional()}),personaId:z.string().optional(),error:z.string().optional()})).default({}),
     broadcastSeconds:z.number().nonnegative().default(0),lastArrivalAt:z.number().nonnegative().default(0)
-  })
-}).superRefine((value,ctx)=>{
+  }).passthrough()
+}).passthrough().superRefine((value,ctx)=>{
   for(const [id,member] of Object.entries(value.audience.members)){
     const reading=member.arrivalClip;if(!reading)continue;
     const receipt=value.autonomy.receipts[reading.receiptId];
@@ -59,15 +61,57 @@ export class World {
       d.economy.ledger.push({id:randomUUID(),at:Math.max(Date.now(),d.economy.timeFloor||0),kind:'refund',amount:p.cost,text:p.error});
     }});
   }
-  revealed(id,kind){return !!this.data.autonomy.unlocks[id]?.[kind]||this.snapshot().economy.purchases.some(p=>p.kind===kind&&p.key===`${kind}:${id}`&&p.status==='completed');}
+  revealed(id,kind){
+    const snap=this.snapshot();
+    const p=snap.settings.personas.find(x=>x.id===id);
+    if(p?.system)return true;
+    return !!snap.autonomy?.unlocks?.[id]?.[kind]||snap.economy.purchases.some(x=>x.kind===kind&&x.key===`${kind}:${id}`&&x.status==='completed');
+  }
+  unlockViewer(id,kind,requestId){
+    if(!['profile','relations'].includes(kind))throw new Error('지원하지 않는 열람 항목입니다.');
+    if(!reqKey.safeParse(requestId).success)throw new Error('요청 ID가 올바르지 않습니다.');
+    const targetId=actor.parse(id);
+    const cost=rules.prices?.[kind]??(kind==='profile'?30:25);
+    const fingerprint=createHash('sha256').update(JSON.stringify({kind,key:`${kind}:${targetId}`})).digest('hex');
+    return this.change(d=>{
+      const p=d.settings.personas.find(x=>x.id===targetId&&!x.system);
+      const m=d.audience.members[targetId];
+      if(!p||!m?.sessions)throw new Error('이미 만난 일반 관객의 정보만 열람할 수 있습니다.');
+      const existing=d.economy.purchases.find(x=>x.id===requestId);
+      if(existing){
+        if(existing.fingerprint!==fingerprint)throw new Error('같은 요청 ID를 다른 열람에 사용할 수 없습니다.');
+        return {existing:true,unlocked:true,kind,personaId:targetId};
+      }
+      d.autonomy.unlocks ||= {};
+      if(d.autonomy.unlocks[targetId]?.[kind]||d.economy.purchases.some(x=>x.kind===kind&&x.key===`${kind}:${targetId}`&&x.status==='completed')){
+        (d.autonomy.unlocks[targetId] ||= {})[kind]=true;
+        return {existing:true,unlocked:true,kind,personaId:targetId};
+      }
+      if(d.economy.balance<cost)throw new Error(`포인트가 부족합니다. (${cost}P 필요)`);
+      const now=Math.max(Date.now(),d.economy.timeFloor||0);
+      d.economy.balance-=cost;
+      d.economy.timeFloor=now;
+      (d.autonomy.unlocks[targetId] ||= {})[kind]=true;
+      d.economy.purchases.push({id:requestId,kind,key:`${kind}:${targetId}`,cost,status:'completed',at:now,fingerprint,result:{personaId:targetId,kind}});
+      d.economy.purchases=d.economy.purchases.slice(-500);
+      d.economy.ledger.push({id:randomUUID(),at:now,kind:'purchase',amount:-cost,text:`${p.name} ${kind==='profile'?'성향·정보':'관객 관계'} 열람 · ${cost}P`});
+      d.economy.ledger=d.economy.ledger.slice(-300);
+      return {existing:false,unlocked:true,kind,personaId:targetId,cost};
+    });
+  }
   publicSettings(){const settings=this.snapshot().settings;return {...settings,personas:settings.personas.map(p=>{
     const {id,name,color,role,enabled,system}=p;
-    return {id,name,color,role,enabled,system,...(this.revealed(id,'profile')?{personality:p.personality,values:p.values,sociability:p.sociability,expertise:p.expertise}:{}),profileUnlocked:this.revealed(id,'profile')};
+    const met=this.revealed(id,'profile');
+    const relationsUnlocked=this.revealed(id,'relations');
+    return {id,name,color,role,enabled,system,...(met?{personality:p.personality,values:p.values,sociability:p.sociability,expertise:p.expertise}:{}),profileUnlocked:met,relationsUnlocked};
   })};}
-  publicAudience(){const s=this.studio;return {lore:s.audience.data.lore,posts:s.audience.data.posts.map(({activityReads,...post})=>post),presence:s.audience.presence,
-    members:Object.fromEntries(s.settings.personas.map(p=>{const m=s.audience.data.members[p.id];return [p.id,m?{
+  publicAudience(){const s=this.studio;return {lore:[],posts:[],presence:s.audience.presence,
+    members:Object.fromEntries(s.settings.personas.map(p=>{const m=s.audience.data.members[p.id];
+      const profileUnlocked=this.revealed(p.id,'profile');
+      const relationsUnlocked=this.revealed(p.id,'relations');
+      return [p.id,m?{
       sessions:m.sessions,seconds:m.seconds,joinedAt:m.joinedAt,note:m.note||'',aliases:m.aliases||[],
-      ...(this.revealed(p.id,'profile')?{origin:m.origin,recognized:m.recognized,affinity:m.affinity}:{}),
-      ...(this.revealed(p.id,'relations')?{peers:m.peers}:{})
+      ...(profileUnlocked?{origin:m.origin,recognized:m.recognized,affinity:m.affinity,preferences:m.preferences||[]}:{}),
+      ...(relationsUnlocked?{peers:m.peers||{}}:{})
     }:{sessions:0,seconds:0,note:'',aliases:[]}];}))};}
 }

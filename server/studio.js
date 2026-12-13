@@ -1,42 +1,42 @@
 import { SocialRuntime } from './social-runtime.js';
-import { SpeechCapture, witnessedSpeech } from './speech-screen.js';
 import { EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import { defaults } from '../shared/defaults.js';
 import { Settings, Observation } from './schema.js';
 import { Knowledge } from './knowledge.js';
 import { Audience } from './audience.js';
-import { viewerKnowledgeByPersona, liveViewerContext } from './viewer-context.js';
 import { Economy } from './economy.js';
-import { SpecialFeatures } from './special-features.js';
 import { Clips, ClipFeatures } from './clips.js';
 import { SoundScene } from './sound-scene.js';
 import { ConversationJournal } from './conversation-journal.js';
 import { ChatHistory } from './chat-history.js';
 import { AudienceAutonomy } from './audience-autonomy.js';
 import { Ambient } from './ambient.js';
-import { requestsAdvice, adviceIntent, liveAdvicePolicy } from './advice-intent.js';
 import { SpeechInbox } from './speech-inbox.js';
 import { InputLatency } from './input-latency.js';
 import { BroadcastTrace } from './broadcast-trace.js';
 import { repeatedChat } from './chat-quality.js';
 import { admitTranscriptCorrection, transcriptAnomaly } from './transcript-correction.js';
 import { revisesLiveSituation } from './streamer-expression.js';
-import { Community } from './community.js';
 import { AiControl } from './ai-control.js';
-import { CommunityActivity } from './community-activity.js';
-import { CultureLearning } from './culture/learning.js';
-import { ClipPerception } from './clip-perception.js';
+import { BackgroundActivityScheduler } from './background-scheduler.js';
 import { ViewingContinuity, SCREEN_REACTION_TTL_MS } from './viewing-continuity.js';
-import { donationMessage } from './chat-attention.js';
-import { managerMaySpeak, replySource, repeatsDonation } from './live-response-policy.js';
-import { projectSpeech } from '../shared/speech-content.js';
-import { temporalVideo } from './temporal-video.js';
+import { managerMaySpeak, replySource } from './live-response-policy.js';
 import { VIDEO_REACTION_TTL_MS } from '../shared/temporal-policy.js';
-import { sameViewingVisit, retainPresentReactions } from './live-presence.js';
+import { sameViewingVisit } from './live-presence.js';
 import { ReactionDiagnostics } from './reaction-diagnostics.js';
 import { isPlayfulPushbackText } from './viewer-speech-adaptation.js';
 import { BroadcastChronicle } from './broadcast-chronicle.js';
+import { SpeechCapture } from './speech-screen.js';
+import { adviceIntent, liveAdvicePolicy } from './advice-intent.js';
+import { projectSpeech } from '../shared/speech-content.js';
+import { viewerSpeechStyle } from './viewer-speech-style.js';
+import {
+  prepareReactionViewing,
+  prepareLiveReaction,
+  acceptLiveReaction,
+  recordReactionExperience,
+} from './studio-live-pipeline.js';
 
 export class Studio extends EventEmitter {
   constructor({
@@ -52,8 +52,6 @@ export class Studio extends EventEmitter {
     economy,
     clips,
     chronicle,
-    clipPerception,
-    cultureLearning,
     aiControl,
     trace,
     storageStatus = () => ({ warnings: [], recovered: [] }),
@@ -80,7 +78,6 @@ export class Studio extends EventEmitter {
     this.epoch = 0;
     this.economy = economy || new Economy(undefined, () => {}, now);
     this.economy.ensureWallets(this.settings.personas);
-    this.special = new SpecialFeatures(this);
     this.clips = clips || new Clips({ now });
     this.chronicle = chronicle || new BroadcastChronicle();
     this.clipFeatures = new ClipFeatures(this, this.clips);
@@ -90,28 +87,25 @@ export class Studio extends EventEmitter {
     this.inputLatency = new InputLatency(now);
     this.resetCounters();
     this.immediatePump = null;
+    this.closingTimers = [];
     this.timer = setInterval(() => this.pump(), 100);
     this.timer.unref();
     this.world = world;
     this.ambient = new Ambient(this);
-    this.community = new Community(this);
     if (world) {
       world.bind(this);
       this.autonomy = new AudienceAutonomy(this, world);
     }
     this.social = new SocialRuntime(this);
     this.journal.beforeForget = (ids) => this.social.forget('journal', ids);
-    this.communityActivity = new CommunityActivity(this);
-    this.culture = new CultureLearning(this, cultureLearning);
-    this.clipPerception = clipPerception || new ClipPerception();
+    this.backgroundScheduler = new BackgroundActivityScheduler(this);
     this.ai.bind({
       context: () => ({
         settings: this.settings,
         sessionId: this.sessionId,
         localSpeech: this.provider.localSpeech,
-        community: this.communityActivity.snapshot(),
+        community: this.backgroundScheduler.snapshot(),
         social: { enabled: this.social.enabled() },
-        culture: this.culture.snapshot(),
       }),
       onChange: () => this.publish(),
       onPolicy: (affected, before) => {
@@ -123,14 +117,7 @@ export class Studio extends EventEmitter {
           before.background !== after.background ||
           before.features.community !== after.features.community
         )
-          this.communityActivity.interrupt();
-        if (
-          affected.includes('culture') ||
-          before.paused !== after.paused ||
-          before.background !== after.background ||
-          before.features.culture !== after.features.culture
-        )
-          this.culture.interrupt();
+          this.backgroundScheduler.interrupt();
         if (affected.includes('reaction') || affected.includes('ambient')) {
           if (affected.includes(this.liveReaction?.aiFeature)) this.liveReaction.controller.abort();
           this.queue = this.queue.filter(
@@ -143,12 +130,17 @@ export class Studio extends EventEmitter {
       },
     });
   }
+  get communityActivity() {
+    return this.backgroundScheduler;
+  }
   resetCounters() {
     this.reactions.reset();
     this.inputLatency.reset();
     this.speechInbox = new SpeechInbox();
     this.liveReaction = null;
     this.endedVideoSources = new Map();
+    this.lastRecap = null;
+    this.lastRecapPrivate = null;
     this.ambient?.reset();
     this.sound?.stop();
     this.viewing.reset();
@@ -157,6 +149,11 @@ export class Studio extends EventEmitter {
     this.busy = false;
     this.audioBusy = false;
     this.lastRequest = 0;
+    this.lastCompletedAt = 0;
+    this.idleNoSpeechStreak = 0;
+    this.sessionGameSeconds = new Map();
+    this.lastObservedGame = '';
+    this.lastObservedGameAt = 0;
     this.lastSpeaker = new Map();
     this.observation = null;
     this.lastError = '';
@@ -201,13 +198,37 @@ export class Studio extends EventEmitter {
       settings: this.world?.publicSettings() || this.settings,
       autonomy: this.autonomy?.snapshot(),
       clips: this.clips.list(),
-      economy: this.economy.snapshot(this.settings.personas, {
-        sessionId: this.running ? this.sessionId : null,
-      }),
+      economy: this.economy.snapshot(
+        this.settings.personas,
+        {
+          sessionId: this.running ? this.sessionId : null,
+        },
+        this.world
+          ? {
+              unlockedProfiles: new Set(
+                this.settings.personas
+                  .filter((p) => !p.system && this.world.revealed(p.id, 'profile'))
+                  .map((p) => p.id),
+              ),
+            }
+          : {},
+      ),
+      lastRecap: this.lastRecap,
+      previousEnding: (() => {
+        const latest = this.chronicle?.data?.entries?.[0];
+        if (!latest?.endingBeat) return null;
+        return {
+          sessionId: latest.sessionId,
+          date: latest.date,
+          endedAt: latest.endedAt,
+          endingBeat: latest.endingBeat,
+          witnessCount: Array.isArray(latest.witnesses) ? latest.witnesses.length : 0,
+        };
+      })(),
       audience: this.world?.publicAudience() || {
         ...this.audience.data,
         communityActivity: undefined,
-        posts: this.community.list().reverse(),
+        posts: [],
         presence: this.audience.presence,
       },
       knowledge: Object.values(this.knowledge.entries),
@@ -221,10 +242,9 @@ export class Studio extends EventEmitter {
       ai: this.ai.snapshot(),
       calls: this.calls,
       tokens: this.tokens,
-      busy: this.busy && !this.communityActivity?.active,
-      communityActivity: this.communityActivity?.snapshot(),
+      busy: this.busy && !this.backgroundScheduler?.active,
+      communityActivity: this.backgroundScheduler?.snapshot(),
       social: this.social?.summary(),
-      culture: this.culture?.snapshot(),
       lastError: this.lastError,
       provider: this.provider.status(),
       queued: this.queue.length,
@@ -382,22 +402,53 @@ export class Studio extends EventEmitter {
     return { rejected, rejectedIds };
   }
   configure(settings) {
-    if (this.running || this.busy) throw new Error('방송·관객 응답을 종료한 뒤 설정을 변경하세요.');
+    if (this.busy && !this.backgroundScheduler?.active)
+      throw new Error('관객 응답이 끝난 뒤 설정을 변경하세요.');
+    if (this.backgroundScheduler?.active) this.backgroundScheduler.interrupt();
+    if (this.running && settings?.mode && settings.mode !== this.settings.mode)
+      throw new Error('방송 모드(리허설/실제 방송)는 방송을 종료한 뒤 변경하세요.');
     const next = Settings.parse(this.autonomy ? this.autonomy.configure(settings) : settings);
     this.economy.ensureWallets(next.personas);
     this.persist(next);
     this.settings = next;
-    this.culture.interrupt();
-    this.culture.sync();
     this.publish();
   }
+  clearClosingTimers() {
+    for (const timer of this.closingTimers) clearTimeout(timer);
+    this.closingTimers = [];
+  }
+  scheduleClosingFarewells(speakers, stopEpoch) {
+    const shuffled = [...speakers].sort(() => this.random() - 0.5);
+    const maxCount = Math.min(3, shuffled.length);
+    if (maxCount <= 0) return;
+    const count = 1 + Math.floor(this.random() * maxCount);
+    const politePool = ['수고하셨습니다', '오늘 재밌었어요', '잘 자요', '들어가세요'];
+    const casualPool = ['수고함', '잘자', 'ㅇㅋ ㅂㅂ', '오늘 잼썼다', 'ㅂㅂ'];
+    const used = new Set();
+    let delay = 1200 + Math.floor(this.random() * 900);
+    for (const persona of shuffled.slice(0, count)) {
+      const style = viewerSpeechStyle(persona, this.audience.data.members[persona.id]);
+      const pool = style.register === 'polite' ? politePool : casualPool;
+      const available = pool.filter((item) => !used.has(item));
+      const choices = available.length ? available : pool;
+      const line = choices[Math.floor(this.random() * choices.length) % choices.length];
+      used.add(line);
+      const timer = setTimeout(() => {
+        this.closingTimers = this.closingTimers.filter((t) => t !== timer);
+        if (this.running || this.epoch !== stopEpoch) return;
+        const msg = this.prepareMessage(persona.id, line, 'chat');
+        this.chatHistory.record(msg);
+        this.messages.push(msg);
+        this.publish();
+      }, delay);
+      timer.unref?.();
+      this.closingTimers.push(timer);
+      delay += 900 + Math.floor(this.random() * 900);
+    }
+  }
   start() {
-    this.culture.interrupt();
-    if (this.autonomy?.firstTutorialPending && this.settings.mode === 'live')
-      throw Error(
-        '첫 관객을 준비하고 있어요. 완료 후 실제 방송을 시작하세요. 리허설은 지금 할 수 있어요.',
-      );
-    this.communityActivity.interrupt();
+    this.clearClosingTimers();
+    this.backgroundScheduler.interrupt();
     if (this.running) return;
     if (this.settings.mode === 'live' && !this.provider.status().configured)
       throw new Error('방송 설정에서 ChatGPT 계정 또는 선택한 AI 제공처의 연결을 확인하세요.');
@@ -435,10 +486,20 @@ export class Studio extends EventEmitter {
     this.log(this.settings.mode === 'live' ? 'AI 방송 시작' : '리허설 시작');
     this.publish();
   }
-  stop() {
+  stop({ closing = false } = {}) {
+    this.clearClosingTimers();
     const wasRunning = this.running;
-    this.culture.interrupt();
-    this.communityActivity?.interrupt();
+    const closingSpeakers =
+      wasRunning && this.settings.mode === 'live'
+        ? (() => {
+            const active = this.settings.personas.filter(
+              (p) => p.enabled && !p.system && this.audience.presence?.[p.id] === 'active',
+            );
+            const nonManagers = active.filter((p) => p.id !== this.settings.managerId);
+            return nonManagers.length > 0 ? nonManagers : active;
+          })()
+        : [];
+    this.backgroundScheduler?.interrupt();
     this.sound.stop();
     this.running = false;
     this.epoch++;
@@ -486,25 +547,113 @@ export class Studio extends EventEmitter {
           const sessionMsgs = this.messages.filter(
             (m) => !m.fictional && m.time >= (this.startedAt ?? 0),
           );
-          const lastStreamer = sessionMsgs
-            .filter((m) => m.kind === 'streamer' && m.text?.trim())
-            .at(-1);
+          const endedAt = this.now();
+          const durationSeconds = this.startedAt
+            ? Math.max(0, Math.floor((endedAt - this.startedAt) / 1000))
+            : 0;
+          const publicByDonor = new Map();
+          const allByDonor = new Map();
+          let maxCombo = 0;
+          let anonymousCount = 0;
+          for (const d of sessionDonations) {
+            maxCombo = Math.max(maxCombo, d.combo || 1);
+            if (d.anonymous) anonymousCount++;
+            else if (d.personaId) {
+              const cur = publicByDonor.get(d.personaId) || {
+                personaId: d.personaId,
+                name: d.name || '관객',
+                total: 0,
+              };
+              cur.total += d.amount || 0;
+              publicByDonor.set(d.personaId, cur);
+            }
+            if (d.personaId) {
+              const curAll = allByDonor.get(d.personaId) || {
+                personaId: d.personaId,
+                name: d.name || '관객',
+                total: 0,
+                hasAnonymous: false,
+              };
+              curAll.total += d.amount || 0;
+              if (d.anonymous) curAll.hasAnonymous = true;
+              allByDonor.set(d.personaId, curAll);
+            }
+          }
+          const publicMvp =
+            [...publicByDonor.values()].sort((a, b) => b.total - a.total)[0] || null;
+          const allMvp = [...allByDonor.values()].sort((a, b) => b.total - a.total)[0] || null;
+          const longestObserved = [...(this.sessionGameSeconds || new Map()).entries()].sort(
+            (a, b) => b[1] - a[1],
+          )[0]?.[0];
+          const obsGame = String(this.observation?.game || '').trim();
+          const cleanObsGame = ['자동 인식', '알 수 없음', 'unknown', 'none', '없음'].includes(
+            obsGame.toLocaleLowerCase(),
+          )
+            ? ''
+            : obsGame;
+          const presetGame =
+            this.settings.gameId !== 'auto'
+              ? this.settings.games.find((g) => g.id === this.settings.gameId)?.name || ''
+              : this.settings.category === 'just-chatting'
+                ? 'Just Chatting'
+                : '';
+          const gameName =
+            longestObserved || cleanObsGame || this.lastObservedGame || presetGame || '';
+          const streamerMsgs = sessionMsgs.filter((m) => m.kind === 'streamer' && m.text?.trim());
+          const meaningful = (text) => {
+            const clean = String(text || '').replace(/[\s\p{P}\p{S}ㅋㅎㅠㅜ]+/gu, '');
+            return clean.length >= 4 && !/^[ㄱ-ㅎㅏ-ㅣ]+$/u.test(clean);
+          };
+          const lastStreamer =
+            [...streamerMsgs].reverse().find((m) => meaningful(m.text)) || streamerMsgs.at(-1);
           const endingJournal = lastStreamer
             ? this.journal.data.entries.find((e) => e.id === lastStreamer.id)
             : null;
+          const endingWitnessIds = endingJournal ? endingJournal.witnesses : sessionWitnesses;
+          const anonDonorIds = new Set(
+            sessionDonations.filter((d) => d.anonymous && d.personaId).map((d) => d.personaId),
+          );
+          const personaById = new Map(this.settings.personas.map((p) => [p.id, p]));
+          const endingWitnessNames = [];
+          for (const id of endingWitnessIds || []) {
+            if (id === 'anonymous' || anonDonorIds.has(id)) continue;
+            const p = personaById.get(id);
+            if (!p || p.system || endingWitnessNames.includes(p.name)) continue;
+            endingWitnessNames.push(p.name);
+            if (endingWitnessNames.length >= 8) break;
+          }
+          this.lastRecap = {
+            sessionId: endedSessionId,
+            endedAt,
+            durationSeconds,
+            game: gameName,
+            title: this.settings.title,
+            totalPoints: sessionDonations.reduce((sum, d) => sum + (d.amount || 0), 0),
+            donationCount: sessionDonations.length,
+            anonymousCount,
+            maxCombo,
+            chatCount: sessionMsgs.filter((m) => m.kind !== 'streamer').length,
+            publicMvp,
+            endingBeat: lastStreamer ? lastStreamer.text.trim().slice(0, 140) : '',
+            endingWitnessNames,
+            clips: sessionClips.slice(0, 2).map((c) => ({
+              id: c.id,
+              title: c.title,
+              creatorName: c.creator?.name || null,
+              reason: c.creator?.reason || c.scene || '',
+            })),
+          };
+          this.lastRecapPrivate = { allMvp };
           this.chronicle?.recordSession({
             sessionId: endedSessionId,
-            endedAt: this.now(),
-            game:
-              this.observation?.game ||
-              this.settings.games.find((g) => g.id === this.settings.gameId)?.name ||
-              '',
+            endedAt,
+            game: gameName,
             title: this.settings.title,
             messages: sessionMsgs,
             clips: sessionClips,
             donations: sessionDonations,
             witnesses: sessionWitnesses,
-            endingBeatWitnesses: endingJournal ? endingJournal.witnesses : sessionWitnesses,
+            endingBeatWitnesses: endingWitnessIds,
           });
         },
       ],
@@ -521,13 +670,15 @@ export class Studio extends EventEmitter {
     if (wasRunning) this.trace.session(this.sessionId, false);
     this.log('방송 종료 · 대기 반응 취소');
     this.publish();
+    if (!closing && wasRunning && this.settings.mode === 'live' && closingSpeakers.length > 0) {
+      this.scheduleClosingFarewells(closingSpeakers, this.epoch);
+    }
   }
   close() {
+    this.clearClosingTimers();
     this.ai.close();
-    void this.culture.close();
-    this.communityActivity.close();
-    void this.clipPerception.close();
-    this.stop();
+    this.backgroundScheduler.close();
+    this.stop({ closing: true });
     clearInterval(this.timer);
   }
   prepareMessage(personaId, text, kind = 'chat') {
@@ -565,7 +716,6 @@ export class Studio extends EventEmitter {
         this.log(`관객 기억 저장 실패: ${error.message}`);
         this.lastError = error.message;
       }
-    if (msg.meme) this.culture.recordUse(msg.personaId);
     if (this.running && this.settings.mode === 'live' && msg.kind === 'chat') {
       try {
         this.chronicle?.markMemeUsed?.(msg.text, msg.personaId, this.now());
@@ -669,7 +819,7 @@ export class Studio extends EventEmitter {
     } = {},
   ) {
     const obs = Observation.parse(observation);
-    if (!fictional && obs.sceneObserved !== false)
+    if (!fictional && obs.sceneObserved !== false) {
       this.observation = {
         game: obs.game,
         scene: obs.scene,
@@ -681,6 +831,22 @@ export class Studio extends EventEmitter {
         },
         at: observedAt,
       };
+      const obsGame = String(obs.game || '').trim();
+      if (
+        obs.confidence >= 0.7 &&
+        obsGame &&
+        !['자동 인식', '알 수 없음', 'unknown', 'none', '없음'].includes(
+          obsGame.toLocaleLowerCase(),
+        )
+      ) {
+        const step = this.lastObservedGameAt
+          ? Math.min(60, Math.max(1, (observedAt - this.lastObservedGameAt) / 1000))
+          : 5;
+        this.sessionGameSeconds.set(obsGame, (this.sessionGameSeconds.get(obsGame) || 0) + step);
+        this.lastObservedGame = obsGame;
+        this.lastObservedGameAt = observedAt;
+      }
+    }
     const responseWait =
       origin === 'live' && this.settings.mode === 'live' && Number.isFinite(responseStartedAt)
         ? Math.max(0, this.now() - responseStartedAt)
@@ -872,10 +1038,9 @@ export class Studio extends EventEmitter {
     }
   }
   pump() {
-    this.culture?.tick();
     this.externalChat?.prune();
     if (!this.running) {
-      this.communityActivity?.tick();
+      this.backgroundScheduler?.tick();
       return;
     }
     const now = this.now();
@@ -902,16 +1067,12 @@ export class Studio extends EventEmitter {
         now - (this.lastSpeaker.get(m.personaId) || 0) >= this.settings.slowModeSeconds * 1000,
     );
     if (index < 0) {
-      this.communityActivity?.tick();
+      this.backgroundScheduler?.tick();
       return;
     }
     const [m] = this.queue.splice(index, 1);
     if (!this.settings.personas.some((p) => p.id === m.personaId && p.enabled)) {
       this.reactions.drop(m.diagnosticId, 'disabled');
-      return;
-    }
-    if (m.meme && !this.culture.canUse(m.personaId)) {
-      this.reactions.drop(m.diagnosticId, 'expired');
       return;
     }
     if (
@@ -982,8 +1143,8 @@ export class Studio extends EventEmitter {
     return result;
   }
   async reactInput({ image, video, speech = '' }) {
-    if (this.communityActivity.active) await this.communityActivity.yield();
-    else this.communityActivity.interrupt();
+    if (this.backgroundScheduler.active) await this.backgroundScheduler.yield();
+    else this.backgroundScheduler.interrupt();
     if (video && this.endedVideoSources.has(video.sourceId)) return { skipped: 'ended-screen' };
     if (!this.running) throw new Error('방송을 먼저 시작하세요.');
     if (
@@ -1025,7 +1186,7 @@ export class Studio extends EventEmitter {
     const speechHearers = speechBatch.ids.length ? this.speechInbox.hearers(speechBatch.ids) : null;
     if (this.now() < this.retryAt) return { skipped: 'backoff' };
     if (
-      this.now() - Math.max(this.lastRequest, this.viewing.checkedAt) <
+      this.now() - Math.max(this.lastRequest, this.lastCompletedAt || 0, this.viewing.checkedAt) <
         this.settings.intervalSeconds * 1000 &&
       !speech
     )
@@ -1037,6 +1198,22 @@ export class Studio extends EventEmitter {
     if (prepared.annotationOnly) return { ok: true, nonSpeech: true };
     if (prepared.skipped) return prepared;
     const { viewing, frames, screenTimeline, idleConversation, watchingCompany } = prepared;
+    if (
+      speech.trim() ||
+      this.sound?.events?.some((e) => !e.silent && this.now() - e.endedAt < 30000)
+    ) {
+      this.idleNoSpeechStreak = 0;
+    } else if (!idleConversation && this.idleNoSpeechStreak >= 2) {
+      const baseMs = this.settings.intervalSeconds * 1000;
+      const backoffMs =
+        this.idleNoSpeechStreak >= 3
+          ? Math.min(Math.max(baseMs, 15000), baseMs * 3)
+          : Math.min(Math.max(baseMs, 15000), baseMs * 2);
+      if (this.now() - Math.max(this.lastRequest, this.lastCompletedAt || 0) < backoffMs) {
+        this.reactions.skip('backoff');
+        return { skipped: 'backoff' };
+      }
+    }
     image = prepared.image;
     const aiFeature = idleConversation ? 'ambient' : 'reaction';
     if (this.settings.mode === 'live' && !this.ai.allowed(aiFeature)) {
@@ -1056,6 +1233,8 @@ export class Studio extends EventEmitter {
     const signal = AbortSignal.any([this.controller.signal, operation.controller.signal]);
     this.lastRequest = viewing?.at ?? this.now();
     this.busy = true;
+    const beforeMsgsLen = this.messages.length;
+    const beforeQueueLen = this.queue.length;
     this.lastError = '';
     this.publish();
     try {
@@ -1093,15 +1272,30 @@ export class Studio extends EventEmitter {
           advicePolicy,
           ambient,
         } = context;
+        const hasConfiguredViewers = this.settings.personas.some(
+          (p) => p.enabled && !p.system && p.id !== this.settings.managerId,
+        );
+        const eligibleViewers = eligiblePersonas.filter(
+          (p) => !p.system && p.id !== this.settings.managerId,
+        ).length;
+        const mgrCtx = personalContext.viewerContext[this.settings.managerId];
+        const managerCanSpeak =
+          eligiblePersonas.some((p) => p.id === this.settings.managerId) &&
+          (mgrCtx?.conversationRhythm?.addressed ||
+            (mgrCtx?.chatHistory || []).some((m) => !m.fictional && m.kind === 'chat'));
+        if (hasConfiguredViewers && eligibleViewers === 0 && !managerCanSpeak) {
+          if (viewing) this.viewing.acknowledge(viewing);
+          this.speechInbox.acknowledge(speechBatch.ids);
+          this.reactions.skip('no-eligible-viewers');
+          return { skipped: 'no-eligible-viewers' };
+        }
         this.reserveCall();
         diagnosticId = this.reactions.begin({
           hasSpeech: !!speech,
           frameCount: idleConversation ? 0 : frames.length || (image ? 1 : 0),
           present: witnesses.length,
           eligible: eligiblePersonas.length,
-          eligibleViewers: eligiblePersonas.filter(
-            (p) => !p.system && p.id !== this.settings.managerId,
-          ).length,
+          eligibleViewers,
           lurkingEligible: eligiblePersonas.filter(
             (p) => this.audience.presence[p.id] === 'lurking',
           ).length,
@@ -1276,139 +1470,24 @@ export class Studio extends EventEmitter {
       this.trace.finishRequest(diagnosticId, diagnosticOutcome);
       if (this.liveReaction === operation) this.liveReaction = null;
       if (epoch === this.epoch) {
+        if (!operation.superseded) {
+          this.lastCompletedAt = this.now();
+          if (diagnosticOutcome === 'accepted') {
+            const produced =
+              this.messages.length > beforeMsgsLen ||
+              this.queue.length > beforeQueueLen ||
+              (this.observation?.excitement ?? 0) >= 0.4;
+            if (speech.trim() || produced) this.idleNoSpeechStreak = 0;
+            else this.idleNoSpeechStreak = (this.idleNoSpeechStreak || 0) + 1;
+          }
+        }
         this.busy = false;
         this.publish();
       }
     }
   }
-  prepareReactionViewing({ image, video, speech, annotationOnly }) {
-    let viewing,
-      frames = [],
-      screenTimeline,
-      idleConversation,
-      watchingCompany;
-    if (this.settings.mode === 'live') {
-      this.tickAudience();
-      if (this.autonomy?.waiting) return { skipped: 'audience-arrival' };
-      const addressViewers = this.audience.addressing(this.settings, this.now());
-      const witnesses = this.presentWitnesses();
-      const temporal = temporalVideo(video, {
-        now: this.now(),
-        sessionId: this.sessionId,
-        startedAt: this.startedAt,
-        joinedAt: witnesses.map((id) => this.audience.data.members[id].joinedAt),
-        previous: this.viewing.last?.video,
-      });
-      if (temporal?.ignored) return { skipped: temporal.ignored };
-      if (temporal) {
-        frames = temporal.frames;
-        screenTimeline = temporal.timeline;
-        image = frames.at(-1)?.image;
-      }
-      const soundIds = this.sound.events
-        .filter(
-          (e) =>
-            !e.silent &&
-            this.now() - e.endedAt < 30000 &&
-            e.witnesses.some((id) => witnesses.includes(id)),
-        )
-        .map((e) => e.id);
-      // A fresh, witnessed address to another viewer is conversation input even
-      // on a paused game. Ordinary cheers do not continually wake themselves.
-      const peerIds = this.messages
-        .filter(
-          (m) =>
-            !m.chatDriven &&
-            !m.fictional &&
-            m.time <= this.now() &&
-            this.now() - m.time < 60000 &&
-            (m.kind === 'donation'
-              ? witnesses.some((id) => m.time >= this.audience.data.members[id].joinedAt)
-              : m.kind === 'chat' &&
-                witnesses.includes(m.personaId) &&
-                [...addressViewers(m.text)].some(
-                  (id) =>
-                    id !== m.personaId &&
-                    witnesses.includes(id) &&
-                    m.time >= this.audience.data.members[id].joinedAt,
-                )),
-        )
-        .slice(-40)
-        .map((m) => m.id);
-      for (const id of new Set(
-        witnesses.flatMap(
-          (id) =>
-            this.externalChat?.context(this.audience.data.members[id].joinedAt).map((m) => m.id) ||
-            [],
-        ),
-      ))
-        peerIds.push(id);
-      const ambient = this.autonomy ? this.ambient.snapshot() : null;
-      if (annotationOnly && !image && !soundIds.length && !peerIds.length && !ambient?.active)
-        return { annotationOnly: true };
-      viewing = this.viewing.observe({
-        image,
-        frames,
-        screenTimeline,
-        people: witnesses.map((id) => ({ id, joinedAt: this.audience.data.members[id].joinedAt })),
-        soundIds,
-        peerIds,
-        scope: this.settings.category + ':' + this.settings.gameId,
-        at: this.now(),
-      });
-      if (!image) this.knowledge.lastSeen = null;
-      if (!speech.trim() && !ambient?.active) {
-        // Animated menus and repeated music change samples without necessarily
-        // changing the conversation. Offer company without dropping fresh input.
-        if (this.viewing.unchanged(viewing)) idleConversation = this.ambient.idle(witnesses);
-        else watchingCompany = this.ambient.idle(witnesses, { observing: true });
-      }
-      if (
-        !speech.trim() &&
-        !ambient?.active &&
-        !idleConversation &&
-        this.viewing.unchanged(viewing)
-      ) {
-        // Identical current pixels still count as watching. Do not resurrect a
-        // forgotten record or infer viewing while the image is disconnected.
-        try {
-          if (
-            image &&
-            this.knowledge.lastSeen &&
-            this.observation?.confidence >= 0.7 &&
-            this.settings.category === 'gaming'
-          ) {
-            const game = this.settings.games.find((g) => g.id === this.settings.gameId);
-            this.knowledge.observe(
-              this.settings.gameId === 'auto' ? this.observation.game : game.name,
-              this.observation.scene,
-              viewing.at,
-              game.popularity,
-              witnesses,
-              new Map(witnesses.map((id) => [id, this.audience.data.members[id]?.joinedAt])),
-            );
-            this.publish();
-          }
-        } catch (error) {
-          this.failures++;
-          this.retryAt = this.now() + Math.min(60000, 3000 * 2 ** this.failures);
-          this.lastError = error.message;
-          this.log(error.message);
-          this.publish();
-          throw error;
-        }
-        // 모델을 호출하지 않은 동일 화면은 연결 회복의 근거가 아니다.
-        this.failures = 0;
-        this.retryAt = 0;
-        if (this.lastError) {
-          this.lastError = '';
-          this.publish();
-        }
-        this.viewing.acknowledge(viewing);
-        return { skipped: 'unchanged-input' };
-      }
-    }
-    return { image, viewing, frames, screenTimeline, idleConversation, watchingCompany };
+  prepareReactionViewing(args) {
+    return prepareReactionViewing(this, args);
   }
 
   reactRehearsal(speech) {
@@ -1448,430 +1527,14 @@ export class Studio extends EventEmitter {
     );
   }
 
-  prepareLiveReaction({
-    speech,
-    speechBatch,
-    speechHearers,
-    viewing,
-    screenTimeline,
-    idleConversation,
-    watchingCompany,
-    operation,
-  }) {
-    const game = this.settings.games.find((g) => g.id === this.settings.gameId);
-    const name = game.id === 'auto' ? this.observation?.game || '알 수 없음' : game.name;
-    const adviceRequested = requestsAdvice(speech, this.settings.adviceMode);
-    const ambient = idleConversation || watchingCompany || this.ambient.context(speech);
-    // A quiet watcher must be able to notice this turn's result before its
-    // excitement has been inferred. Eligibility is not a forced chat.
-    const reactive = !ambient?.quiet && (!!speech.trim() || !this.viewing.unchanged(viewing));
-    const addressViewers = this.audience.addressing(this.settings, this.lastRequest);
-    const audience = this.audience.context(
-      this.settings,
-      speech,
-      this.observation?.excitement || 0,
-      {
-        hearers: speechHearers,
-        company: ambient?.id === 'quiet-company',
-        reactive,
-        addressViewers,
-      },
-    );
-    operation.loreIds = new Set(audience.lore.map((item) => item.id));
-    const eligiblePersonas = this.settings.personas.filter((p) => audience.eligible.includes(p.id));
-    const eligibleSettings = { ...this.settings, personas: eligiblePersonas };
-    const witnesses = this.presentWitnesses().filter(
-        (id) => !speechHearers || speechHearers.includes(id),
-      ),
-      capturedAt = this.lastRequest;
-    const witnessVisits = new Map(
-      witnesses.map((id) => [id, this.audience.data.members[id]?.joinedAt]),
-    );
-    const visits = new Map(
-      eligiblePersonas.map((p) => [p.id, this.audience.data.members[p.id]?.joinedAt]),
-    );
-    const personalContext = liveViewerContext(
-      audience,
-      eligiblePersonas,
-      this.messages,
-      screenTimeline?.sourceChanged ? null : this.observation,
-      {
-        journal: this.journal,
-        social: this.social,
-        clips: this.clips,
-        speech,
-        sound: this.sound,
-        now: capturedAt,
-        viewing,
-        externalChat: this.externalChat,
-        privateMembers: this.audience.data.members,
-        chronicle: this.chronicle,
-        currentGame: name,
-        addressViewers,
-      },
-    );
-    operation.externalIds = [
-      ...new Set(
-        Object.values(personalContext.viewerContext).flatMap((p) =>
-          (p.externalChat || []).map((m) => m.id),
-        ),
-      ),
-    ];
-    const transcriptCandidates = this.settings.contextualTranscription
-      ? this.speechInbox.candidates(speechBatch.ids)
-      : [];
-    const viewerKnowledge =
-      this.settings.category === 'just-chatting'
-        ? null
-        : viewerKnowledgeByPersona(this.knowledge.get(name, game.popularity), eligiblePersonas, {
-            popularity: game.popularity,
-          });
-    const liveSpeech = witnessedSpeech(
-      this.speechInbox.sources(speechBatch.ids).map(projectSpeech),
-      {
-        sessionId: this.sessionId,
-        now: this.now(),
-        joinedAt: eligiblePersonas.map((p) => this.audience.data.members[p.id]?.joinedAt),
-        endedSources: this.endedVideoSources,
-      },
-    );
-    operation.speechSourceIds = new Set(
-      liveSpeech.map((s) => s.capture?.screen?.sourceId).filter(Boolean),
-    );
-    // These exact sources have left the current chat/journal as a snapshot.
-    // Deleting one must invalidate derived reactions, not just labelled replies.
-    operation.conversationSourceIds = new Set(
-      [
-        ...liveSpeech.map((s) => s.messageId),
-        ...Object.values(personalContext.viewerContext).flatMap((p) => [
-          ...p.chatHistory.map((m) => m.id),
-          ...(p.recollections || []).map((m) => m.sourceId),
-        ]),
-        ...(!speechBatch.ids.length && speech
-          ? [this.messages.findLast((m) => m.kind === 'streamer' && m.text === speech)?.id]
-          : []),
-      ].filter(Boolean),
-    );
-    const adviceRequestId =
-      speechBatch.ids.at(-1) ||
-      (speech
-        ? this.messages.findLast((m) => m.kind === 'streamer' && m.text === speech)?.id
-        : undefined);
-    let advicePolicy = liveAdvicePolicy(speech, this.settings.adviceMode, this.messages);
-    if (advicePolicy?.maxMessages === 1 && this.admittedAdvice(adviceRequestId) > 0)
-      advicePolicy = { allowed: false, scope: 'response-reserved', maxMessages: 0 };
-    return {
-      game,
-      audience,
-      eligiblePersonas,
-      eligibleSettings,
-      witnesses,
-      capturedAt,
-      witnessVisits,
-      visits,
-      personalContext,
-      transcriptCandidates,
-      viewerKnowledge,
-      liveSpeech,
-      adviceRequested,
-      advicePolicy,
-      adviceRequestId,
-      ambient,
-    };
+  prepareLiveReaction(args) {
+    return prepareLiveReaction(this, args);
   }
-
-  acceptLiveReaction({
-    context,
-    result,
-    operation,
-    epoch,
-    diagnosticId,
-    responseStartedAt,
-    speech,
-    speechBatch,
-    viewing,
-    screenTimeline,
-    idleConversation,
-    image,
-    streamState = null,
-    aiFeature,
-  }) {
-    const {
-      capturedAt,
-      visits,
-      audience,
-      advicePolicy,
-      transcriptCandidates,
-      adviceRequestId,
-      witnesses,
-      witnessVisits,
-      personalContext,
-      game,
-    } = context;
-    this.reactions.generated(diagnosticId, result.observation.messages.length);
-    this.inputLatency.response(diagnosticId);
-    if (epoch !== this.epoch || !this.running) {
-      return { outcome: 'stopped', result: { skipped: 'stopped' } };
-    }
-    this.tokens += Number(result.usage?.total_tokens) || 0;
-    if (operation.superseded) {
-      if (streamState?.consumed.length) {
-        this.queue = this.queue.filter((m) => m.diagnosticId !== diagnosticId);
-      }
-      if (operation.removedSource)
-        this.reactions.reject(diagnosticId, 'cleared', result.observation.messages.length);
-      return { outcome: 'superseded', result: { skipped: 'superseded' } };
-    }
-    const visualExpiresAt = screenTimeline
-      ? screenTimeline.through + VIDEO_REACTION_TTL_MS
-      : capturedAt + SCREEN_REACTION_TTL_MS;
-    if (
-      screenTimeline &&
-      !idleConversation &&
-      !operation.hasSpeech &&
-      this.now() >= visualExpiresAt
-    ) {
-      if (streamState?.consumed.length) {
-        this.queue = this.queue.filter((m) => m.diagnosticId !== diagnosticId);
-      }
-      this.reactions.reject(diagnosticId, 'expired', result.observation.messages.length);
-      this.viewing.acknowledge(viewing);
-      this.observation = null;
-      this.knowledge.lastSeen = null;
-      return { outcome: 'stale-screen', result: { skipped: 'stale-screen' } };
-    }
-    const observation = retainPresentReactions(result.observation, visits, this.audience);
-    const eligibleMessages = observation.messages.filter((m) =>
-      audience.eligible.includes(m.personaId),
-    );
-    const rawAbsent = result.observation.messages.length - eligibleMessages.length;
-    this.reactions.reject(
-      diagnosticId,
-      'absent',
-      Math.max(0, rawAbsent - (streamState?.absentCount || 0)),
-    );
-    if (idleConversation) {
-      // A chat opportunity is not a fresh visual observation, achievement,
-      // donation trigger, clip pick or evidence of changed preferences.
-      this.reactions.reject(diagnosticId, 'pace', Math.max(0, eligibleMessages.length - 1));
-      this.accept(
-        { ...observation, messages: eligibleMessages.slice(0, 1) },
-        capturedAt,
-        true,
-        'live',
-        {
-          diagnosticId,
-          responseStartedAt,
-          externalIds: operation.externalIds,
-          loreIds: [...operation.loreIds],
-          conversationSourceIds: [...operation.conversationSourceIds],
-          chatDriven: true,
-          visits,
-          banterAllowed: Object.fromEntries(
-            Object.entries(personalContext.viewerContext).map(([id, value]) => [
-              id,
-              value.playfulPushback?.allowed === true,
-            ]),
-          ),
-          advicePolicy,
-          expiresAt: capturedAt + SCREEN_REACTION_TTL_MS,
-          viewerContext: personalContext.viewerContext,
-          speech,
-        },
-      );
-      this.viewing.acknowledge(viewing);
-      this.reactionRecovered();
-      return { outcome: 'accepted', result: { ok: true } };
-    }
-    const correction = this.correctTranscripts(
-      result.observation.transcriptCorrections,
-      transcriptCandidates,
-    );
-    let finalMessages = eligibleMessages;
-    if (correction.rejected) {
-      const hasIndependentVisual = Boolean(image || screenTimeline);
-      const independentMessages = hasIndependentVisual
-        ? eligibleMessages.filter(
-            (m) => m.intent !== 'reply' && !(m.replyTo && correction.rejectedIds.has(m.replyTo)),
-          )
-        : [];
-      if (!independentMessages.length) {
-        this.log('음성 교정의 의미가 불확실해 이 반응을 보류했습니다.');
-        this.speechInbox.acknowledge(speechBatch.ids);
-        return {
-          outcome: 'transcription-review',
-          result: { ok: true, transcriptionNeedsReview: true },
-        };
-      }
-      this.log('음성 교정 제안은 보류하고 독립 화면 반응만 전달했습니다.');
-      finalMessages = independentMessages;
-    }
-    const chatDriven = !speech.trim() && this.viewing.sameExternalInput(viewing);
-    const consumed = streamState ? [...streamState.consumed] : [];
-    const remainingMessages = streamState
-      ? finalMessages.filter((m) => {
-          const k = `${m.personaId}\0${m.text}`;
-          const idx = consumed.findIndex((c) => !c.absent && c.key === k);
-          if (idx >= 0) {
-            consumed.splice(idx, 1);
-            return false;
-          }
-          return true;
-        })
-      : finalMessages;
-    this.accept({ ...observation, messages: remainingMessages }, capturedAt, false, 'live', {
-      diagnosticId,
-      responseStartedAt,
-      externalIds: operation.externalIds,
-      loreIds: [...operation.loreIds],
-      conversationSourceIds: [...operation.conversationSourceIds],
-      chatDriven,
-      visits,
-      banterAllowed: Object.fromEntries(
-        Object.entries(personalContext.viewerContext).map(([id, value]) => [
-          id,
-          value.playfulPushback?.allowed === true,
-        ]),
-      ),
-      advicePolicy,
-      adviceRequestId,
-      screenSourceId: screenTimeline?.sourceId,
-      expiresAt: visualExpiresAt,
-      viewerContext: personalContext.viewerContext,
-      speech,
-      streamState,
-      aiFeature,
-    });
-    this.recordReactionExperience({
-      observation,
-      result,
-      speech,
-      speechBatch,
-      chatDriven,
-      image,
-      witnesses,
-      capturedAt,
-      witnessVisits,
-      personalContext,
-      game,
-      diagnosticId,
-      stale: this.now() >= visualExpiresAt,
-    });
+  acceptLiveReaction(args) {
+    return acceptLiveReaction(this, args);
   }
-  recordReactionExperience({
-    observation,
-    result,
-    speech,
-    speechBatch,
-    chatDriven,
-    image,
-    witnesses,
-    capturedAt,
-    witnessVisits,
-    personalContext,
-    game,
-    diagnosticId,
-    stale = false,
-  }) {
-    this.audience.observePresence(observation, witnesses, capturedAt, this.now(), {
-      visual: !!image,
-      chatActivity: this.messages.slice(-60),
-    });
-    const donations = this.economy.reward({
-      observation,
-      settings: this.settings,
-      audience: this.audience,
-      hasInput: !stale && !chatDriven && (!!image || !!speech),
-      paid: false,
-    });
-    for (const d of donations) this.publishMessage(donationMessage(d));
-    // The public projection deliberately hides anonymous donors. Resolve the
-    // matching receipt only here, never in a provider packet or public message.
-    const donated = donations.map((d) => this.economy.data.ledger.find((e) => e.id === d.id));
-    if (donated.length)
-      this.queue = this.queue.filter((m) => {
-        if (
-          m.diagnosticId !== diagnosticId ||
-          !donated.some((d) =>
-            repeatsDonation(m, d, this.now(), personalContext.viewerContext[m.personaId]),
-          )
-        )
-          return true;
-        this.reactions.drop(m.diagnosticId, 'duplicate');
-        return false;
-      });
-    if (this.autonomy) {
-      const clipSpeech = this.speechInbox.sources(speechBatch.ids);
-      const styleSourceId = speechBatch.ids.length
-        ? speechBatch.ids.join(',').slice(0, 200)
-        : `${this.sessionId}:${capturedAt}`;
-      try {
-        this.autonomy.observeStyleScene?.(speech, witnesses, {
-          sourceId: styleSourceId,
-          capturedAt,
-        });
-        this.autonomy.evolve(observation.viewerChanges, speech, witnesses, {
-          sourceId: styleSourceId,
-          capturedAt,
-        });
-        this.clipFeatures.spectatorPicks(observation, {
-          image,
-          speech: speechBatch.ids.length ? clipSpeech.map((e) => e.text).join('\n') : speech,
-          witnesses,
-          capturedAt,
-          liveSpeech: clipSpeech,
-          heardByViewer: Object.fromEntries(
-            Object.entries(personalContext.viewerContext).map(([id, p]) => [id, p.heardSounds]),
-          ),
-        });
-      } catch (error) {
-        this.log(`관객 경험 저장 보류: ${error.message}`);
-      }
-    }
-    if (
-      !this.autonomy &&
-      this.settings.autoHighlights &&
-      observation.positiveMoment?.positive &&
-      observation.positiveMoment.impact >= 0.8 &&
-      observation.confidence >= 0.75 &&
-      observation.excitement >= 0.8
-    ) {
-      try {
-        this.clips.create({
-          game: result.observation.game,
-          scene: result.observation.scene,
-          title: result.observation.positiveMoment.reason,
-          participants: this.settings.personas
-            .filter((p) => ['active', 'lurking'].includes(this.audience.presence[p.id]))
-            .map((p) => ({ id: p.id, name: p.name })),
-          messages: this.messages,
-          image,
-          sessionId: this.sessionId,
-          source: 'automatic-moment',
-          startedAt: this.startedAt,
-          signature: result.observation.positiveMoment.signature,
-          observedAt: this.lastRequest,
-        });
-        this.publish();
-      } catch (error) {
-        this.log(`자동 핫클립 저장 보류: ${error.message}`);
-      }
-    }
-    if (
-      this.settings.category !== 'just-chatting' &&
-      image &&
-      result.observation.confidence >= 0.7
-    ) {
-      this.knowledge.observe(
-        game.id === 'auto' ? result.observation.game : game.name,
-        result.observation.scene,
-        capturedAt,
-        game.popularity,
-        witnesses,
-        witnessVisits,
-      );
-      this.publish();
-    }
+  recordReactionExperience(args) {
+    return recordReactionExperience(this, args);
   }
   async transcribe(buffer, mime, requestSignal) {
     if (!this.running || this.settings.mode !== 'live')
@@ -1893,62 +1556,6 @@ export class Studio extends EventEmitter {
     } finally {
       if (epoch === this.epoch) {
         this.audioBusy = false;
-        this.publish();
-      }
-    }
-  }
-  async reflect() {
-    if (this.running || this.busy) throw new Error('방송 종료 후에 후일담을 만들 수 있습니다.');
-    if (!this.messages.length || this.settings.mode !== 'live')
-      throw new Error('실제 방송에서 나눈 대화가 먼저 필요합니다.');
-    const participants = this.settings.personas.filter(
-      (p) => p.enabled && this.audience.data.members[p.id]?.joinedAt >= this.startedAt,
-    );
-    if (!participants.length) throw new Error('함께 방송을 본 관객이 없습니다.');
-    this.reserveCall();
-    this.busy = true;
-    const epoch = this.epoch;
-    const controller = new AbortController();
-    this.controller = controller;
-    this.publish();
-    try {
-      const result = await this.provider.react(
-        {
-          settings: { ...this.settings, personas: participants },
-          history: this.messages,
-          previous: this.observation,
-          aiFeature: 'summary',
-          speech: '방송을 함께 본 관객들의 짧은 후기를 작성해주세요.',
-          audience: this.audience.data,
-          offStream: true,
-        },
-        controller.signal,
-      );
-      if (epoch !== this.epoch || this.running) return { skipped: 'stopped' };
-      this.tokens += Number(result.usage?.total_tokens) || 0;
-      for (const m of result.observation.messages) {
-        const p = participants.find((p) => p.id === m.personaId);
-        if (
-          !p ||
-          (m.spoiler && this.settings.spoilerGuard) ||
-          this.settings.blockedWords.some((w) => m.text.includes(w))
-        )
-          continue;
-        this.audience.post({
-          id: randomUUID(),
-          name: p.name,
-          personaId: p.id,
-          text: m.text,
-          time: this.now(),
-          kind: 'ai',
-        });
-      }
-      this.ai.accepted(result);
-      this.log('방송 후 관객 후기 생성');
-      return { ok: true };
-    } finally {
-      if (epoch === this.epoch) {
-        this.busy = false;
         this.publish();
       }
     }

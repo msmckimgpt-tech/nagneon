@@ -50,14 +50,16 @@ test('current-visit filtering retains the four-event limit, freshness, silence a
  local(f,{silent:true});assert.equal(f.s.sound.context('momo').length,4);f.advance(30000);assert.deepEqual(f.s.sound.context('momo'),[]);local(f);f.s.sound.stop();assert.deepEqual(f.s.sound.context('momo'),[]);
 });
 
-test('authenticated sound upload completed across a re-entry feeds only continuous listeners',async t=>{
- let resolveSound;const inputs=[];const service=await startServer({port:0,persist:false,localSpeech:false,soundWorker:{prepare:async()=>true,analyze:async()=>new Promise(resolve=>resolveSound=resolve),close(){}},provider:{status:()=>({configured:true}),react:async args=>{inputs.push(args);return {observation};}}});t.after(()=>service.close());const s=service.studio;clearInterval(s.timer);let at=100000;s.now=()=>at;seedMetAudience(s);s.configure({...s.settings,mode:'live',category:'just-chatting',lurkRatio:0,chatPace:8,slowModeSeconds:0,communityActivityEnabled:false});s.start();
+test('authenticated subscription sound connect requires remote subscription transport and preserves re-entry boundaries',async t=>{
+ const inputs=[];const service=await startServer({port:0,persist:false,localSpeech:false,provider:{status:()=>({configured:true,kind:'codex'}),react:async args=>{inputs.push(args);return {observation};}}});t.after(()=>service.close());const s=service.studio;clearInterval(s.timer);let at=100000;s.now=()=>at;seedMetAudience(s);
  const epoch=randomUUID(),headers={'X-Backseat-Client':'studio',Authorization:'Bearer '+service.accessToken,'Content-Type':'application/json'};
- const response=await fetch(service.url+'/api/sound/connect',{method:'POST',headers,body:JSON.stringify({id:epoch})});assert.equal(response.status,200);at+=1000;
- const params=new URLSearchParams({segmentId:randomUUID(),startedAt:'100000',endedAt:'101000'});
- const pending=fetch(service.url+'/api/sound/'+epoch+'?'+params,{method:'POST',headers:{...headers,'Content-Type':'audio/webm'},body:Buffer.from('synthetic audio')});
- for(let i=0;i<200&&!resolveSound;i++)await new Promise(resolve=>setTimeout(resolve,5));assert.ok(resolveSound,'synthetic classifier was reached');
- s.audience.setPresence('momo','away',at);at+=1000;s.audience.setPresence('momo','active',at);resolveSound(sound);assert.equal((await pending).status,200);
+ const denied=await fetch(service.url+'/api/sound/connect',{method:'POST',headers,body:JSON.stringify({id:epoch})});assert.notEqual(denied.status,200);
+ await service.nativeAudio.configure({mode:'remote',transport:'subscription',consent:true,consentVersion:2});
+ s.configure({...s.settings,mode:'live',category:'just-chatting',lurkRatio:0,chatPace:8,slowModeSeconds:0,communityActivityEnabled:false});s.start();
+ const allowed=await fetch(service.url+'/api/sound/connect',{method:'POST',headers,body:JSON.stringify({id:epoch})});assert.equal(allowed.status,200);
+ s.sound.start(epoch);const eventId=randomUUID();at+=1000;
+ s.sound.receiveSubscription({id:eventId,sessionId:s.sessionId,inputEpoch:epoch,text:sound.systemSpeech,capture:{startedAt:100000,endedAt:101000,voice:{inputSource:'system-output',sourceInputEpoch:epoch,revises:[]}},witnesses:['momo','pop']});
+ s.audience.setPresence('momo','away',at);at+=1000;s.audience.setPresence('momo','active',at);
  at+=5000;await s.react({speech:'모모님 다시 오셨네요'});const packet=inputs[0].viewerContext;assert.deepEqual(packet.momo.heardSounds,[]);assert.equal(packet.pop.heardSounds[0].systemSpeech,sound.systemSpeech);
  assert.equal(s.messages.some(m=>m.text===sound.systemSpeech),false);
 });

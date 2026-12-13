@@ -111,7 +111,11 @@ export class NativeAudio {
   } = {}) {
     this.studio = studio;
     this.recovery = recovery;
-    this.config = NativeAudioConfig.parse(config);
+    const parsed = NativeAudioConfig.parse(config);
+    if (parsed.mode === 'remote' && parsed.consent === true && !parsed.consentVersion) {
+      parsed.consentVersion = 2;
+    }
+    this.config = parsed;
     this.save = save;
     this.dir = dir;
     this.key = key;
@@ -156,7 +160,13 @@ export class NativeAudio {
   }
   configure(value) {
     this.lifetime.assertOpen();
-    if (this.studio.running || this.studio.busy || this.context)
+    if (
+      this.studio.running ||
+      this.studio.busy ||
+      this.context ||
+      this.subscription?.session?.active ||
+      this.subscription?.closing
+    )
       throw fault('방송과 마이크를 마친 뒤 음성 연결을 변경하세요.');
     const { apiKey, ...config } = z
       .object({
@@ -360,6 +370,19 @@ export class NativeAudio {
     if (s.contexts.size >= 4 && !s.contexts.has(entry.startFrame))
       throw fault('화면 근거 전송이 밀리고 있습니다.');
     s.contexts.set(entry.startFrame, entry.capture);
+  }
+  markStorageDegraded(inputEpoch, error) {
+    if (this.subscription.inputs.has(inputEpoch)) {
+      this.subscription.markStorageDegraded(inputEpoch, error);
+      return;
+    }
+    const s = this.inputs.get(inputEpoch);
+    if (s) {
+      s.storageDegraded = true;
+      s.durable = Math.max(s.durable, s.frame);
+    }
+    this.storageWarning =
+      error?.message || '원음 복구 파일 저장이 일시 중단됐지만 실시간 청취는 유지합니다.';
   }
   stored(entry, result) {
     if (this.subscription.inputs.has(entry.inputEpoch))

@@ -22,7 +22,7 @@ function setup() {
       return Promise.resolve();
     },
   };
-  const dispose = attachSubscriptionVoiceGuard({ window, voice, intervalMs: 5 });
+  const dispose = attachSubscriptionVoiceGuard({ window, voice });
   return {
     contents,
     voice,
@@ -35,26 +35,28 @@ function setup() {
     },
   };
 }
-test('renderer failure releases only the owning window and stops its voice once', () => {
+test('renderer process crash stops orphaned voice once without destroying the app window', () => {
   const p = setup();
-  p.contents.emit('unresponsive');
   p.contents.emit('render-process-gone');
-  assert.equal(p.destroyed, 1);
+  p.contents.emit('render-process-gone');
+  assert.equal(p.destroyed, 0);
   assert.equal(p.stops, 1);
   p.dispose();
 });
-test('normal idle state does not release windows or start a device', () => {
+test('transient unresponsive lag or heartbeat delay never destroys window or drops voice', async () => {
   const p = setup();
-  p.voice.session.active = false;
   p.contents.emit('unresponsive');
+  p.voice.session = { active: true, stopReason: 'heartbeat-timeout' };
+  await new Promise((r) => setTimeout(r, 20));
   assert.equal(p.destroyed, 0);
   assert.equal(p.stops, 0);
   p.dispose();
 });
-test('server heartbeat timeout still releases renderer tracks after host stop', async () => {
+test('inactive voice session does not trigger stop on render-process-gone', () => {
   const p = setup();
-  p.voice.session = { active: false, stopReason: 'heartbeat-timeout' };
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(p.destroyed, 1);
+  p.voice.session.active = false;
+  p.contents.emit('render-process-gone');
+  assert.equal(p.destroyed, 0);
+  assert.equal(p.stops, 0);
   p.dispose();
 });

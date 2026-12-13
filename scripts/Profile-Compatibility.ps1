@@ -43,11 +43,11 @@ namespace Nagneon {
 }
 
 function Assert-NagneonProfileCompatibility {
-    param([Parameter(Mandatory=$true)][string]$Profile, [Parameter(Mandatory=$true)][string]$AppVersion, [string]$PackageFolder, [string]$ExpectedReceiptSha256)
+    param([Parameter(Mandatory=$true)][string]$Profile, [Parameter(Mandatory=$true)][string]$AppVersion, [string]$PackageFolder, [string]$ExpectedReceiptSha256, [object]$PackageCapability)
     Assert-NagneonNativeStorageView -Profile $Profile
     Assert-NagneonVersionString $AppVersion
     $targetVersion = [version]$AppVersion
-    $capability = if ($PackageFolder) { Get-NagneonPackageCapabilities $PackageFolder $AppVersion $ExpectedReceiptSha256 } else { $null }
+    $capability = if ($PackageCapability) { $PackageCapability } elseif ($PackageFolder) { Get-NagneonPackageCapabilities $PackageFolder $AppVersion $ExpectedReceiptSha256 } else { $null }
     $formatFile = Join-Path $Profile 'data/profile-format.json'
     if (Test-Path -LiteralPath $formatFile) {
         if (-not (Test-Path -LiteralPath $formatFile -PathType Leaf) -or ((Get-Item -LiteralPath $formatFile -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Get-Item -LiteralPath $formatFile).Length -gt 65536) { throw 'Invalid profile format marker. Preserve the profile and backups.' }

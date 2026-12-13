@@ -15,9 +15,75 @@ const captureVisits=(ids,at,visits)=>visits===undefined?undefined:new Map(ids.fl
 const sameVisit=(id,current,previous)=>(current===undefined&&previous===undefined)||
   (current?.has(id)===true&&current.get(id)===previous?.get(id));
 
+const GAME_ALIASES = new Map([
+  ['세피리아', 'sephiria'],
+  ['드래플린', 'drapline'],
+  ['슈루맨 글룸', 'shroom and gloom'],
+  ['슈룸 앤 글룸', 'shroom and gloom'],
+  ['던전 세틀러스', 'dungeon settlers'],
+  ['리그 오브 레전드', 'league of legends'],
+  ['롤', 'league of legends'],
+  ['lol', 'league of legends'],
+  ['발로란트', 'valorant'],
+  ['엘든링', 'elden ring'],
+  ['엘든 링', 'elden ring'],
+  ['마인크래프트', 'minecraft'],
+  ['마크', 'minecraft'],
+  ['하데스', 'hades'],
+  ['셀레스트', 'celeste'],
+  ['할로우 나이트', 'hollow knight'],
+  ['스타듀 밸리', 'stardew valley'],
+  ['스듀', 'stardew valley'],
+  ['배틀그라운드', 'pubg'],
+  ['배그', 'pubg'],
+  ['오버워치', 'overwatch'],
+  ['옵치', 'overwatch'],
+  ['메이플스토리', 'maplestory'],
+  ['메이플', 'maplestory'],
+  ['로스트아크', 'lost ark'],
+  ['로아', 'lost ark'],
+  ['다크 소울', 'dark souls'],
+  ['몬스터 헌터', 'monster hunter'],
+  ['몬헌', 'monster hunter'],
+]);
+const NON_GAME_KEYS = new Set([
+  '',
+  '자동 인식',
+  '알 수 없음',
+  'just chatting',
+  '저스트 채팅',
+  '리허설',
+  'unknown',
+  'none',
+  'n/a',
+  '없음',
+  '바탕화면',
+  'desktop',
+  '브라우저',
+  'chrome',
+  'edge',
+  'discord',
+  'youtube',
+  '화면 없음',
+  '대기 화면',
+]);
+const normalizeGameKey = (name) => {
+  const base = String(name || '')
+    .normalize('NFKC')
+    .replace(/\s*·\s*실행\s*전$/u, '')
+    .replace(/\s+/gu, ' ')
+    .trim()
+    .toLocaleLowerCase();
+  return GAME_ALIASES.get(base) || base;
+};
+const isNonGameKey = (name) => {
+  const k = normalizeGameKey(name);
+  return NON_GAME_KEYS.has(k) || k.startsWith('게임 미실행');
+};
+
 export class Knowledge {
   constructor(entries={},save=()=>{}) {this.entries=entries;this.save=save;this.lastSeen=null;}
-  key(name){return name.normalize('NFKC').trim().toLocaleLowerCase();}
+  key(name){return normalizeGameKey(name);}
   get(name,popularity=0.5){const key=this.key(name);const entry=Object.hasOwn(this.entries,key)?this.entries[key]:{name,seconds:0,observations:[],notes:[],watched:{}};return {...structuredClone(entry),familiarity:Math.min(1,popularity*0.4+Math.log2(1+entry.seconds/3600)*0.2)};}
   // 새 엔트리 맵(next)을 먼저 저장에 성공시킨 뒤에만 in-memory 상태를 교체한다. save 가 던지면 this.entries 는 그대로 유지된다.
   // save 어댑터가 인자를 변형할 수 있으므로 사본을 넘겨, 커밋될 맵(next)과 그 하위 객체가 오염되지 않게 한다.
@@ -25,6 +91,7 @@ export class Knowledge {
   // 관찰을 기록하고, 캡처 시점 목격자 스냅샷(witnesses)과 목격자별 시청 시간(watched)을 남긴다.
   // witnesses 는 studio 가 요청 캡처 시점에 함께 화면을 본(active/lurking, 이번 세션 입장) 관객 ID 다.
   observe(name,scene,at,popularity=0.5,witnesses=[],visits){
+    if(isNonGameKey(name))return 0;
     const key=this.key(name);const e=this.get(name,popularity);
     const ids=[...new Set(Array.isArray(witnesses)?witnesses:[])].filter(safeId);
     const capturedVisits=captureVisits(ids,at,visits);

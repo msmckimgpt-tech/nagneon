@@ -25,13 +25,20 @@ export function createClipSource(screen:MediaStream|null,mic:MediaStream|null,sy
   const sources=[systemAudio(screen,system),mic].filter((s):s is MediaStream=>!!s&&s.getAudioTracks().some(t=>t.readyState==='live'));
   if(!video.length&&!sources.length)return null;
   const kind:'video'|'audio'=video.length?'video':'audio';
-  const mimeType=kind==='video'?'video/webm;codecs=vp8,opus':'audio/webm;codecs=opus';
-  if(!supported(mimeType))return null;
+  const videoCandidates=['video/webm;codecs=h264,opus','video/webm;codecs=vp8,opus'];
+  const mimeType=kind==='video'?videoCandidates.find(supported):'audio/webm;codecs=opus';
+  if(!mimeType||!supported(mimeType))return null;
   const owned:MediaStreamTrack[]=[];let mixed:ReturnType<typeof mixClipAudio>|null=null,closed=false;
   const close=()=>{if(closed)return;closed=true;owned.forEach(t=>t.stop());mixed?.close();};
   try{
     mixed=mix(sources);
-    for(const track of video)owned.push(track.clone());
+    for(const track of video){
+      const cloned=track.clone();
+      if(typeof cloned.applyConstraints==='function'){
+        void Promise.resolve(cloned.applyConstraints({width:{max:1280},height:{max:720},frameRate:{max:24}})).catch(()=>{});
+      }
+      owned.push(cloned);
+    }
     const stream=makeStream([...owned,...mixed.tracks]);
     return {stream,kind,hasAudio:mixed.tracks.length>0,mimeType,close,
       recorderOptions:{mimeType,...(kind==='video'?{videoBitsPerSecond:900000}:{}),audioBitsPerSecond:64000}};

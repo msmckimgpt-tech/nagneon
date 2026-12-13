@@ -48,7 +48,6 @@ test('live followed by special, offstream, culture and replaced debug calls does
     { special: { kind: 'contract' } },
     { special: { kind: 'social-daily', automatic: true } },
     { offStream: true },
-    { cultureSource: { excerpt: 'synthetic public source' } },
     { debugPrompt: { enabled: true, mode: 'replace', prompt: 'custom output contract' } },
   ]) {
     const payload = provider.payload(args(extra));

@@ -23,6 +23,14 @@ export const PRICING_CATALOG = Object.freeze({
       longThreshold: 272000,
     },
     {
+      model: 'gpt-6.1-sol',
+      input: 2,
+      cached: 0.2,
+      cacheWrite: 2.5,
+      output: 10,
+      longThreshold: 272000,
+    },
+    {
       model: 'gpt-6-luna',
       input: 0.1,
       cached: 0.01,

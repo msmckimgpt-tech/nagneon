@@ -41,7 +41,7 @@ a {
   color: inherit;
   text-decoration: none;
 }
-input,
+input:not([type='checkbox']):not([type='radio']),
 textarea,
 select {
   background: var(--ui-input-background);
@@ -51,6 +51,16 @@ select {
   padding: 11px;
   width: 100%;
   outline: none;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--neon);
+  cursor: pointer;
 }
 input:focus,
 textarea:focus,
@@ -610,6 +620,24 @@ main {
 .control.active {
   color: var(--neon);
 }
+.stage-controls .mic-picker {
+  width: 9.5em;
+  min-width: 0;
+  padding: 3px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-control-text);
+  font-size: 11px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+.stage-controls .mic-picker:focus-visible {
+  outline: 2px solid var(--neon);
+}
+.stage-controls .mic-picker option {
+  color: var(--ui-input-text);
+  background: var(--ui-input-background);
+}
 .audio-meter {
   display: flex;
   gap: 2px;
@@ -843,6 +871,47 @@ main {
 }
 .chat-text {
   color: var(--ui-chat-message-text);
+}
+.chat-micro-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ui-muted-text, #9298a4);
+  border: 1px solid var(--ui-panel-border, #2d313a);
+}
+.chat-note-whisper {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 10px;
+  color: var(--ui-muted-text, #9298a4);
+}
+.chat-chant-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--ui-chat-line-notice-background, #ffffff06);
+  font-size: 11px;
+}
+.chat-chant-chip b {
+  color: var(--neon);
+  font-size: 11px;
+}
+.chat-chant-chip small {
+  color: var(--ui-muted-text, #9298a4);
+  font-size: 10px;
+}
+.previous-ending-divider {
+  margin: 4px 0 10px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--ui-panel-border, #2d313a);
+  font-size: 11px;
+  color: var(--ui-muted-text, #9298a4);
 }
 .delete-message {
   opacity: 0;

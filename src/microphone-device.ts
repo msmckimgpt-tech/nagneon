@@ -1,21 +1,21 @@
 export type MicrophoneChoice = { deviceId: string; label: string };
-export const concreteMicrophones = (devices: MediaDeviceInfo[]) =>
-  devices.filter(
-    (device) =>
-      device.kind === 'audioinput' &&
-      device.deviceId &&
-      !['default', 'communications'].includes(device.deviceId),
-  );
+import { concreteMicrophones } from './live-microphone.ts';
+export { concreteMicrophones, LiveMicrophone } from './live-microphone.ts';
+
+// Compatibility for callers of the old saved-preference API. The studio uses
+// LiveMicrophone exclusively and never supplies persisted device preferences.
 
 // Browser permission prompts cannot be aborted. Keep ownership of late streams
 // even when a stop, source change or timeout has already settled this attempt.
 export function acquireMicrophone({
   deviceId,
+  label = '',
   signal,
   mediaDevices = navigator.mediaDevices,
   timeoutMs = 30000,
 }: {
   deviceId: string;
+  label?: string;
   signal: AbortSignal;
   mediaDevices?: Pick<MediaDevices, 'getUserMedia' | 'enumerateDevices'>;
   timeoutMs?: number;
@@ -51,20 +51,56 @@ export function acquireMicrophone({
       abort();
       return;
     }
-    if (['default', 'communications'].includes(deviceId)) {
-      fail(new Error('고정된 입력 장치를 선택해주세요.'));
-      return;
-    }
-    void (async () => {
-      const value = await mediaDevices.getUserMedia({
+    const baseAudio = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    };
+    const openByConstraints = async (exactDeviceId?: string) =>
+      mediaDevices.getUserMedia({
         audio: {
-          ...(deviceId ? { deviceId: { exact: deviceId } } : {}),
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
+          ...baseAudio,
+          ...(exactDeviceId ? { deviceId: { exact: exactDeviceId } } : {}),
         },
         video: false,
       });
+    const isDeviceConstraintMiss = (error: unknown) => {
+      const name = error instanceof Error ? error.name : '';
+      return name === 'OverconstrainedError' || name === 'NotFoundError';
+    };
+    void (async () => {
+      let value: MediaStream;
+      if (deviceId && !['default', 'communications'].includes(deviceId)) {
+        try {
+          value = await openByConstraints(deviceId);
+        } catch (firstError) {
+          // An old permission result must not start a new request after stop or timeout.
+          if (settled) return;
+          if (!isDeviceConstraintMiss(firstError)) throw firstError;
+          let matchedId = '';
+          if (label) {
+            try {
+              const all = concreteMicrophones(await mediaDevices.enumerateDevices());
+              const sameLabel = all.find((d) => d.label === label);
+              if (sameLabel) matchedId = sameLabel.deviceId;
+            } catch {}
+          }
+          if (settled) return;
+          if (matchedId) {
+            try {
+              value = await openByConstraints(matchedId);
+            } catch (secondError) {
+              if (settled) return;
+              if (!isDeviceConstraintMiss(secondError)) throw secondError;
+              value = await openByConstraints();
+            }
+          } else {
+            value = await openByConstraints();
+          }
+        }
+      } else {
+        value = await openByConstraints();
+      }
       if (settled) {
         stop(value);
         return;
@@ -79,32 +115,31 @@ export function acquireMicrophone({
       const settings = track.getSettings();
       let resolved = settings.deviceId || '';
       if (!resolved || ['default', 'communications'].includes(resolved)) {
-        const candidates = concreteMicrophones(await mediaDevices.enumerateDevices()).filter(
-          (device) =>
-            (settings.groupId && device.groupId === settings.groupId) ||
-            device.label === track.label,
-        );
-        if (candidates.length !== 1)
-          throw new DOMException(
-            '기본 마이크를 고정하지 못했습니다. 연결 설정에서 사용할 마이크를 선택해주세요.',
-            'NotFoundError',
+        try {
+          const candidates = concreteMicrophones(await mediaDevices.enumerateDevices()).filter(
+            (device) =>
+              (settings.groupId && device.groupId === settings.groupId) ||
+              (track.label && device.label === track.label),
           );
-        resolved = candidates[0].deviceId;
+          if (candidates.length === 1) resolved = candidates[0].deviceId;
+          else if (!resolved) resolved = 'default';
+        } catch {
+          if (!resolved) resolved = 'default';
+        }
       }
-      if (deviceId && resolved !== deviceId)
-        throw new DOMException(
-          '선택한 마이크와 연결된 장치가 다릅니다. 장치를 다시 선택해주세요.',
-          'NotFoundError',
-        );
-      if (settled) {
-        stop(value);
-        return;
-      }
+      // After stream assignment, fail() already owns the tracks on cancellation.
+      if (settled) return;
       if (track.readyState !== 'live')
         throw new DOMException('마이크가 연결 중에 분리됐습니다.', 'NotFoundError');
       settled = true;
       cleanup();
-      resolve({ stream: value, choice: { deviceId: resolved, label: track.label.slice(0, 200) } });
+      resolve({
+        stream: value,
+        choice: {
+          deviceId: resolved,
+          label: (track.label || label || '기본 마이크').slice(0, 200),
+        },
+      });
     })().catch(fail);
   });
 }
@@ -116,7 +151,7 @@ export function microphoneFailure(error: unknown): { message: string; retryable:
       '마이크 권한이 거절됐습니다. Windows와 앱의 마이크 권한을 허용한 뒤 다시 연결해주세요.',
     SecurityError: '마이크 접근이 차단됐습니다. Windows와 앱의 권한 설정을 확인해주세요.',
     NotFoundError:
-      '선택한 마이크를 찾을 수 없습니다. 같은 장치를 다시 연결하거나 연결 설정에서 마이크를 바꿔주세요.',
+      '연결 가능한 마이크를 찾지 못했습니다. 장치 연결이나 Windows 소리 입력 설정을 확인해주세요.',
     OverconstrainedError: '선택한 마이크를 사용할 수 없습니다. 연결 설정에서 장치를 확인해주세요.',
     NotReadableError:
       '마이크에서 입력을 받지 못했습니다. 다른 앱의 독점 사용이나 장치 연결을 확인해주세요.',
@@ -129,20 +164,22 @@ export function microphoneFailure(error: unknown): { message: string; retryable:
       'TimeoutError',
       'NotAllowedError',
       'SecurityError',
-      'NotFoundError',
-      'OverconstrainedError',
     ].includes(name),
   };
 }
 
-// A user start grants at most three automatic retries in total. A successful
-// reconnection does not reset the budget and permit an endless flapping loop.
+// A user start grants at most three automatic retries across an outage burst.
+// Once a mic connection stays stable, resetFailures() restores the retry budget.
 export class MicrophoneRetry {
   requested = false;
   failures = 0;
   nextAt = 0;
   request() {
     this.requested = true;
+    this.failures = 0;
+    this.nextAt = 0;
+  }
+  resetFailures() {
     this.failures = 0;
     this.nextAt = 0;
   }

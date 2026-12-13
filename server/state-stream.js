@@ -1,68 +1,90 @@
-// Wire optimization only: no generated response, screen or remembered fact is
-// cached. A new connection always receives the entire current public snapshot.
-export class StateStream {
-  constructor() {
-    this.previous = null;
-    this.serialized = null;
-    this.fields = new Map();
+// Compute a public wire snapshot once per synchronous broadcast. The source
+// can be mutated between calls. Keep only JSON values, never source references.
+function snapshot(serialized) {
+  const current = JSON.parse(serialized);
+  return {
+    current,
+    serialized,
+    fields: new Map(Object.entries(current).map(([key, value]) => [key, JSON.stringify(value)])),
+  };
+}
+
+function messageChanges(before, after, full) {
+  const old = new Map(before.map((m) => [m.id, m]));
+  const next = new Set(after.map((m) => m.id));
+  if (old.size !== before.length || next.size !== after.length) return;
+  const removed = before.filter((m) => !next.has(m.id)).map((m) => m.id);
+  const upsert = after.filter((m) => JSON.stringify(m) !== JSON.stringify(old.get(m.id)));
+  const expected = [
+    ...before.filter((m) => next.has(m.id)).map((m) => m.id),
+    ...after.filter((m) => !old.has(m.id)).map((m) => m.id),
+  ];
+  const order = after.map((m) => m.id);
+  const delta = { removed, upsert };
+  if (order.some((id, i) => id !== expected[i])) delta.order = order;
+  return JSON.stringify(delta).length < full.length ? delta : undefined;
+}
+
+function frameFor(previous, next, reconcileDisplay) {
+  const { current, fields, serialized } = next;
+  if (!previous || Object.keys(previous.current).some((key) => !fields.has(key))) {
+    return `data: ${serialized}\n\n`;
   }
-  encode(state) {
-    const serialized = JSON.stringify(state);
-    // Compare serialized values, never object identity: callers mutate nested state.
-    if (serialized === this.serialized) return '';
-    const current = JSON.parse(serialized),
-      fields = new Map(Object.entries(current).map(([key, value]) => [key, JSON.stringify(value)]));
-    if (!this.previous || Object.keys(this.previous).some((key) => !(key in current))) {
-      this.previous = current;
-      this.serialized = serialized;
-      this.fields = fields;
-      return `data: ${serialized}\n\n`;
+  const set = Object.create(null);
+  let messages;
+  for (const [key, value] of Object.entries(current)) {
+    if (fields.get(key) === previous.fields.get(key) && !(key === 'settings' && reconcileDisplay)) {
+      continue;
     }
-    const set = {};
-    let messages;
-    for (const [key, value] of Object.entries(current)) {
-      if (fields.get(key) === this.fields.get(key)) continue;
-      if (key !== 'messages') {
-        set[key] = value;
-        continue;
-      }
-      const before = this.previous.messages || [],
-        after = value;
-      const old = new Map(before.map((m) => [m.id, m])),
-        next = new Set(after.map((m) => m.id));
-      if (old.size !== before.length || next.size !== after.length) {
-        set.messages = after;
-        continue;
-      }
-      const removed = before.filter((m) => !next.has(m.id)).map((m) => m.id);
-      const upsert = after.filter((m) => JSON.stringify(m) !== JSON.stringify(old.get(m.id)));
-      const expected = [
-        ...before.filter((m) => next.has(m.id)).map((m) => m.id),
-        ...after.filter((m) => !old.has(m.id)).map((m) => m.id),
-      ];
-      const order = after.map((m) => m.id);
-      const delta = {
-        removed,
-        upsert,
-        ...(JSON.stringify(order) === JSON.stringify(expected) ? {} : { order }),
-      };
-      if (JSON.stringify(delta).length < JSON.stringify(after).length) messages = delta;
-      else set.messages = after;
+    if (key === 'messages') {
+      messages = messageChanges(previous.current.messages || [], value, fields.get(key));
+      if (messages) continue;
     }
-    this.previous = current;
-    this.serialized = serialized;
-    this.fields = fields;
-    if (!Object.keys(set).length && !messages) return '';
-    const patch = JSON.stringify({ set, ...(messages ? { messages } : {}) });
-    return patch.length < serialized.length
-      ? `event: state-patch\ndata: ${patch}\n\n`
-      : `data: ${serialized}\n\n`;
+    set[key] = value;
+  }
+  if (!Object.keys(set).length && !messages) return '';
+  const patch = JSON.stringify({ set, ...(messages ? { messages } : {}) });
+  return patch.length < serialized.length
+    ? `event: state-patch\ndata: ${patch}\n\n`
+    : `data: ${serialized}\n\n`;
+}
+
+export class StateStream {
+  previous = null;
+  reconcileDisplay = false;
+
+  displayed(value) {
+    // A separate chat-display frame may have changed the client even when the
+    // next full state equals the last snapshot (including after backpressure).
+    this.reconcileDisplay =
+      this.previous?.current.settings?.showStreamerMessages !== value.showStreamerMessages;
+  }
+
+  encode(state, batch = {}) {
+    const serialized = (batch.serialized ??= JSON.stringify(state));
+    if (!this.reconcileDisplay && serialized === this.previous?.serialized) return '';
+    const next = (batch.snapshot ??= snapshot(serialized));
+    // Only listeners whose last accepted snapshot is identical can share a delta.
+    // The short-lived batch never becomes part of the next snapshot.
+    if (batch.base !== this.previous || batch.reconcileDisplay !== this.reconcileDisplay) {
+      batch.frame = frameFor(this.previous, next, this.reconcileDisplay);
+      batch.base = this.previous;
+      batch.reconcileDisplay = this.reconcileDisplay;
+    }
+    this.previous = next;
+    this.reconcileDisplay = false;
+    return batch.frame;
   }
 }
 
 // A stalled window gets the latest snapshot after drain, not an unbounded
 // backlog of historical snapshots. The last accepted frame remains the base.
 export class StateFeed {
+  static broadcast(feeds, state) {
+    const batch = {};
+    for (const feed of feeds) feed.send(state, batch);
+  }
+
   constructor(response, { patches = false, currentState }) {
     this.response = response;
     this.currentState = currentState;
@@ -87,15 +109,20 @@ export class StateFeed {
     }
     this.blocked = !this.response.write(frame);
   }
-  send(state) {
+  send(state, batch = {}) {
     if (this.closed) return;
     if (this.blocked) {
       this.dirty = true;
       return;
     }
-    this.write(this.encoder ? this.encoder.encode(state) : `data: ${JSON.stringify(state)}\n\n`);
+    this.write(
+      this.encoder
+        ? this.encoder.encode(state, batch)
+        : `data: ${(batch.serialized ??= JSON.stringify(state))}\n\n`,
+    );
   }
   display(value) {
+    if (!this.closed && !this.blocked) this.encoder?.displayed(value);
     this.write(`event: chat-display\ndata: ${JSON.stringify(value)}\n\n`);
   }
   heartbeat() {

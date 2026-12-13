@@ -239,11 +239,14 @@ test('capability floor is raised before an exact-byte world no-op', async t => {
     provider: { status: () => ({ configured: true }) },
   });
   t.after(() => service.close());
-  const post = service.studio.community.post({ title: '함께 본 방송', text: '합성 관객들의 기억' });
+  const postId = randomUUID();
+  service.studio.world.change(world => {
+    world.audience.posts.push({ id: postId, name: '방장', title: '함께 본 방송', text: '합성 관객들의 기억', time: 1000, kind: 'ai', comments: [], votes: [] });
+  });
   for (const title of ['A', 'B', 'C']) service.studio.configure({ ...service.studio.settings, title });
   const file = join(dir, 'world.json');
   const expanded = structuredClone(service.studio.world.snapshot());
-  expanded.audience.posts.find(row => row.id === post.id).activityReads =
+  expanded.audience.posts.find(row => row.id === postId).activityReads =
     Array.from({ length: 151 }, (_, index) => ({ viewerId: 'reader_' + index, revision: 'a'.repeat(64), at: 1000 }));
   const validated = WorldData.parse(expanded);
   fs.writeFileSync(file, canonical(validated));

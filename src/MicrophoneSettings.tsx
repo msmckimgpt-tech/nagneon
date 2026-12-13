@@ -1,91 +1,66 @@
-import { useEffect, useState } from 'react';
-import { api } from './api';
-import { concreteMicrophones, type MicrophoneChoice } from './microphone-device';
+import { createContext, useContext, type Ref } from 'react';
+import type { LiveMicrophone } from './live-microphone';
 import type { State } from './types';
 
-export function MicrophoneSettings({ state }: { state: State }) {
-  const selected = state.microphone || { deviceId: '', label: '' };
-  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]),
-    [choice, setChoice] = useState(selected.deviceId);
-  const [message, setMessage] = useState(''),
-    [pending, setPending] = useState(false);
-  useEffect(() => setChoice(selected.deviceId), [selected.deviceId]);
-  useEffect(() => {
-    let active = true;
-    const refresh = () => {
-      void navigator.mediaDevices
-        .enumerateDevices()
-        .then((values) => {
-          if (active) setDevices(concreteMicrophones(values));
-        })
-        .catch(() => {
-          if (active)
-            setMessage('입력 장치 목록을 읽지 못했습니다. Windows 마이크 권한을 확인해주세요.');
-        });
-    };
-    refresh();
-    navigator.mediaDevices.addEventListener('devicechange', refresh);
-    return () => {
-      active = false;
-      navigator.mediaDevices.removeEventListener('devicechange', refresh);
-    };
-  }, []);
-  async function save() {
-    if (!choice) return;
-    setPending(true);
-    setMessage('');
-    try {
-      await api<MicrophoneChoice>('microphone/config', {
-        deviceId: choice,
-        label: devices.find((device) => device.deviceId === choice)?.label || selected.label,
-      });
-      setMessage(
-        state.running
-          ? '마이크를 저장했습니다. 사용 중이면 새 장치로 다시 연결합니다.'
-          : '마이크를 저장했습니다. 방송 시작 시 이 장치에 연결합니다.',
-      );
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : '마이크를 저장하지 못했습니다.');
-    } finally {
-      setPending(false);
-    }
-  }
+// Settings and the control bar share the same live owner. Mounting a dialog
+// does not request media, persist preferences or restart the current input.
+export const MicrophoneContext = createContext<LiveMicrophone | null>(null);
+
+export function MicrophonePicker({
+  input,
+  state,
+  controlRef,
+}: {
+  input: LiveMicrophone;
+  state: State;
+  controlRef?: Ref<HTMLSelectElement>;
+}) {
+  const compact = !!controlRef;
+  const locked = state.running && state.settings.mode !== 'live';
+  const value = input.waiting ? 'waiting' : input.choice;
   return (
-    <fieldset className="provider-picker-fields" disabled={pending} aria-label="입력 마이크">
+    <select
+      className={compact ? 'mic-picker' : undefined}
+      ref={controlRef}
+      aria-label={compact ? '방송 마이크' : '사용할 마이크'}
+      disabled={locked}
+      value={value}
+      onChange={(event) => void input.choose(event.currentTarget.value, !state.running)}
+    >
+      {input.waiting && (
+        <option value="waiting" disabled>
+          마이크 선택
+        </option>
+      )}
+      <option value="off">{value === 'off' ? '마이크 꺼짐' : '끄기'}</option>
+      <option value="default">기본 마이크</option>
+      {input.inputs.map(({ deviceId, label }, index) => {
+        const repeated = label && input.inputs.some((d, i) => i !== index && d.label === label);
+        return (
+          <option key={deviceId} value={deviceId}>
+            {label || '입력 마이크'}
+            {!label || repeated ? ' ' + (index + 1) : ''}
+          </option>
+        );
+      })}
+    </select>
+  );
+}
+
+export function MicrophoneSettings({ state }: { state: State }) {
+  const input = useContext(MicrophoneContext);
+  if (!input) return null;
+  return (
+    <fieldset className="provider-picker-fields" aria-label="입력 마이크">
       <legend>입력 마이크</legend>
       <label>
-        사용할 마이크{' '}
-        <select
-          aria-label="사용할 마이크"
-          value={choice}
-          onChange={(event) => setChoice(event.target.value)}
-        >
-          {!selected.deviceId && <option value="">첫 방송 시작 시 기본 마이크 확인 후 고정</option>}
-          {selected.deviceId &&
-            !devices.some((device) => device.deviceId === selected.deviceId) && (
-              <option value={selected.deviceId}>
-                {selected.label || '저장된 마이크'} · 연결 확인 필요
-              </option>
-            )}
-          {devices.map((device, index) => (
-            <option key={device.deviceId} value={device.deviceId}>
-              {device.label || `입력 마이크 ${index + 1}`}
-            </option>
-          ))}
-        </select>
+        사용할 마이크 <MicrophonePicker input={input} state={state} />
       </label>
       <p className="field-note">
-        선택한 마이크가 사라져도 다른 입력으로 바꾸지 않습니다. 처음 권한을 허용하기 전에는 장치
-        이름이 표시되지 않을 수 있습니다. 설정을 여는 것만으로 녹음을 시작하지 않습니다.
+        {state.running
+          ? '선택하면 바로 전환합니다. 쓰던 마이크가 돌아오면 이번 방송에서만 다시 연결합니다.'
+          : '선택한 마이크는 다음 방송에서만 켭니다. 권한을 허용하기 전에는 이름이 보이지 않을 수 있습니다.'}
       </p>
-      <button
-        className="secondary"
-        disabled={!choice || choice === selected.deviceId}
-        onClick={() => void save()}
-      >
-        마이크 저장
-      </button>
-      {message && <p role="status">{message}</p>}
     </fieldset>
   );
 }

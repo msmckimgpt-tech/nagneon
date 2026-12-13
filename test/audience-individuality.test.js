@@ -57,9 +57,10 @@ test('a real admission generates once, persists only the person and preserves hi
   assert.deepEqual(input.special.usedNames,s.settings.personas.filter(p=>p.system).map(p=>p.name));
   assert.equal((await s.autonomy.arrive(id)).personaId,receipt.personaId);assert.equal(randomCalls,after);assert.equal(calls,1);
   assert.equal(s.world.publicSettings().personas.find(p=>p.id===receipt.personaId).personality,undefined);
+  assert.equal(s.world.publicSettings().personas.find(p=>p.id===receipt.personaId).profileUnlocked,false);
   const disk=await readFile(join(dataDir,'world.json'),'utf8');assert.ok(!disk.includes('"individuality"'));assert.equal(JSON.parse(disk).settings.personas.find(p=>p.id===receipt.personaId).personality,input.special.individuality.interest+'에 관심을 가지며 '+input.special.individuality.conversation);
   await service.close();service=await startServer({port:0,dataDir,localSpeech:false,provider});clearInterval(service.studio.timer);
-  assert.equal((await service.studio.autonomy.arrive(id)).personaId,receipt.personaId);assert.equal(calls,1);assert.equal(service.studio.economy.data.balance,150);
+  assert.equal((await service.studio.autonomy.arrive(id)).personaId,receipt.personaId);assert.equal(calls,1);assert.equal(service.studio.economy.data.balance,200);
 });
 
 test('failed composition refunds the hold without keeping an unseen character or retrying the model',async t=>{

@@ -8,7 +8,7 @@ import {Audience} from '../server/audience.js';
 import {Clips} from '../server/clips.js';
 import {JsonStore} from '../server/storage.js';
 import {AudienceData,ClipsData} from '../server/data-schema.js';
-import {COMMUNITY_COOLDOWN} from '../server/community-activity.js';
+import {COMMUNITY_COOLDOWN} from '../server/background-scheduler.js';
 import {defaults} from '../shared/defaults.js';
 
 const T=Date.UTC(2026,9,1);
@@ -96,23 +96,6 @@ test('discovery of a real streamer reply stays live while comments outside the a
   const receipt=f.clips.data[0].readings[0];
   assert.ok(receipt.comments.some(row=>row.id===added.id));
   assert.ok(!receipt.comments.some(row=>row.id===hidden.id),'a discovery fingerprint must not grant experience');
-  await f.visit(COMMUNITY_COOLDOWN+1);
-  assert.equal(f.calls,2);
-});
-
-test('gallery own replies and recommendations keep their existing behavior while outside replies remain discoverable',async t=>{
-  const f=fixture(t),post=f.s.community.post({title:'합성 일정',text:'가상 방송 일정입니다.'});
-  for(let i=0;i<35;i++)f.s.community.comment(post.id,{text:`합성 게시판 댓글 ${i}`});
-  await f.visit();
-  assert.equal(f.calls,1);
-  assert.equal(f.s.community.get(post.id).comments.length,36);
-  f.s.community.recommend(post.id,true);
-  await f.visit(COMMUNITY_COOLDOWN+1);
-  assert.equal(f.calls,1);
-  f.s.community.comment(post.id,{text:'방장의 새 일정 답글'});
-  await f.visit(60001);
-  assert.equal(f.calls,2);
-  assert.ok(f.inputs[1].special.post.comments.some(row=>row.text==='방장의 새 일정 답글'));
   await f.visit(COMMUNITY_COOLDOWN+1);
   assert.equal(f.calls,2);
 });

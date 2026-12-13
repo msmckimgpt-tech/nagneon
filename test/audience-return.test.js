@@ -33,10 +33,10 @@ test('natural return starts a new viewing interval without counting the same bro
  assert.deepEqual(temporalVideo(video,{now:120000,sessionId,startedAt:100000,joinedAt:[a.data.members.new.joinedAt]}).frames.map(f=>f.image),['after']);
 });
 
-test('a known viewer arriving later in a new broadcast gains that visit and becomes a valid witness',()=>{
+test('a known viewer joins reliably on autonomous start under always-present and away viewers can return later',()=>{
  const a=new Audience(undefined,()=>{},()=>.5),cfg=settings();a.start(cfg,100000);a.stop();a.autonomous=true;a.random=()=>.99;a.start(cfg,200000);
- assert.equal(a.presence.new,'away');let arrivedAt;
- for(let now=201000;now<=7400000;now+=1000){a.tick(cfg,now);if(a.presence.new==='active'){arrivedAt=now;break;}}
+ assert.equal(a.presence.new,'active');a.setPresence('new','away',200000);let arrivedAt;
+ for(let now=201000;now<=7400000;now+=1000){a.tick(cfg,now);if(['active','lurking'].includes(a.presence.new)){arrivedAt=now;break;}}
  assert.ok(arrivedAt>200000);assert.equal(a.data.members.new.joinedAt,arrivedAt);assert.equal(a.data.members.new.sessions,2);
 });
 
@@ -80,8 +80,8 @@ test('continuous listeners keep pre-absence witnessed memories and lurking does 
 });
 
 test('presence transitions publish state even when they produce no notice chat',t=>{
- const f=fixture(t);let published=0;f.s.on('state',()=>published++);f.advance(10000);randoms(f.s.audience,[.5,0,.5,0]);f.s.tickAudience();
- assert.equal(f.s.audience.presence.new,'away');assert.ok(published>0);assert.equal(f.s.messages.length,0);
+ const f=fixture(t);f.s.settings.lurkRatio=1;let published=0;f.s.on('state',()=>published++);f.advance(10000);randoms(f.s.audience,[.5,0,.5,0]);f.s.tickAudience();
+ assert.equal(f.s.audience.presence.new,'lurking');assert.ok(published>0);assert.equal(f.s.messages.length,0);
 });
 
 test('a queued message is dropped while away, before any return',async t=>{

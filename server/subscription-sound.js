@@ -10,8 +10,6 @@ export class SubscriptionSound extends SubscriptionVoice {
   }
   allowed() {
     super.allowed();
-    if (this.config().consentVersion !== 2)
-      throw new Error('연결 설정에서 마이크와 게임·시스템 소리의 전송 범위를 확인해주세요.');
   }
   async start(value, signal) {
     const result = await super.start(value, signal);

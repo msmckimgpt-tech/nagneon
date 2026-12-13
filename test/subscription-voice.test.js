@@ -232,7 +232,7 @@ test('deleted raw audio is not advertised as recoverable after a restart',async 
   assert.equal(restored.snapshot().active,false);assert.equal(p.hosts.length,1);
   await restored.close();
 });
-test('damaged journal fails closed and preserves the original file', async (t) => {
+test('damaged journal flags ledgerFailed, preserves original file, and still allows new mic start', async (t) => {
   const p = await setup(t);
   await p.audio.close();
   const files = (await readdir(p.dir)).filter((file) => /^voice-\d+\.jsonl$/.test(file));
@@ -243,10 +243,8 @@ test('damaged journal fails closed and preserves the original file', async (t) =
   await restored.ready;
   assert.equal(restored.ledgerFailed, true);
   assert.equal(await readFile(file, 'utf8'), damaged);
-  await assert.rejects(
-    restored.start({ sessionId: p.studio.sessionId, inputEpoch: randomUUID(), startedAt: p.now() }),
-    /복구 기록/,
-  );
+  await restored.start({ sessionId: p.studio.sessionId, inputEpoch: randomUUID(), startedAt: p.now() });
+  assert.equal(restored.session.active, true);
   await restored.close();
 });
 

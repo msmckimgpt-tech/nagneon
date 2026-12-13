@@ -1,5 +1,4 @@
 import { Observation } from './schema.js';
-import { cultureAnalysisFormat } from './culture/learning.js';
 import { broadcastChatSchema } from './broadcast-chat.js';
 
 const EMPTY_POSITIVE_MOMENT = {
@@ -135,7 +134,10 @@ const positiveMomentProp = {
   additionalProperties: false,
   required: ['positive', 'impact', 'reason', 'signature', 'supporters', 'donations'],
   properties: {
-    positive: { type: 'boolean', description: '함께 웃거나 의미 있는 긍정 교류/사건일 때만 true' },
+    positive: {
+      type: 'boolean',
+      description: '함께 웃거나 서사적으로 의미 있는 긍정 교류/사건일 때만 true',
+    },
     impact: { type: 'number', minimum: 0, maximum: 1 },
     reason: { type: 'string', maxLength: 200 },
     signature: { type: 'string', maxLength: 160 },
@@ -143,14 +145,20 @@ const positiveMomentProp = {
     donations: {
       type: 'array',
       maxItems: 2,
+      description:
+        '웃기거나 감동적·멋진 순간에 각자 성향·소지금·분위기에 맞춰 자율 판단해 amount 제안(평범한 흐름엔 [])',
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['personaId', 'message', 'anonymous'],
+        required: ['personaId', 'message', 'anonymous', 'amount'],
         properties: {
           personaId: { type: 'string', minLength: 1, maxLength: 40 },
           message: { type: 'string', maxLength: 200 },
           anonymous: { type: 'boolean' },
+          amount: {
+            anyOf: [{ type: 'integer', minimum: 10, maximum: 200 }, { type: 'null' }],
+            description: '관객의 소지금 여유와 성향·감동 크기에 맞춰 스스로 정한 포인트(또는 null)',
+          },
         },
       },
     },
@@ -252,16 +260,6 @@ function buildSchema(properties) {
  * 채팅·글쓰기 계약에서는 항상 `messages`를 첫 번째 필드로 배치해 분석 어미 전염을 막는다.
  */
 export function selectUltralightContract(args = {}, { local = false } = {}) {
-  if (args.cultureSource) {
-    return {
-      kind: 'culture',
-      name: 'culture_analysis',
-      sceneObserved: false,
-      schema: buildSchema({ cultureAnalysis: cultureAnalysisFormat }),
-      normalize: (raw) => normalizeObservation(raw, false),
-    };
-  }
-
   const specialKind = args.special?.kind;
 
   if (specialKind === 'audience-arrival' || specialKind === 'social-birth') {

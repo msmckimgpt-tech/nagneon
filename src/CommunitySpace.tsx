@@ -54,35 +54,38 @@ export function CommunitySpace({
   state: State;
   onError: (s: string) => void;
   children: ReactNode;
-  section: 'broadcast' | 'outside';
-  setSection: (section: 'broadcast' | 'outside') => void;
+  section: 'outside' | 'clips';
+  setSection: (section: 'outside' | 'clips') => void;
 }) {
   const navigation = useReadingPosition(section);
   return (
     <div ref={navigation.ref} className="community-reading-space">
-      <nav className="community-sections" aria-label="방송 밖 이야기 구획">
+      <nav className="community-sections" aria-label="에고서치 구획">
         <button
-          aria-label="방송 커뮤니티"
-          aria-pressed={section === 'broadcast'}
-          onClick={() => navigation.move(() => setSection('broadcast'), true)}
-        >
-          방송 커뮤니티
-        </button>
-        <button
-          aria-label="바깥 커뮤니티"
+          aria-label="바깥 반응"
           aria-pressed={section === 'outside'}
           onClick={() => navigation.move(() => setSection('outside'), true)}
         >
-          바깥 커뮤니티{' '}
+          바깥 반응{' '}
           <span className="social-count" aria-label="저장된 게시글 수">
             {state.social?.threads ?? 0}
           </span>
         </button>
+        <button
+          aria-label="핫클립"
+          aria-pressed={section === 'clips'}
+          onClick={() => navigation.move(() => setSection('clips'), true)}
+        >
+          핫클립{' '}
+          <span className="social-count" aria-label="저장된 핫클립 수">
+            {state.clips.length}
+          </span>
+        </button>
       </nav>
-      <div hidden={section !== 'broadcast'}>{children}</div>
       <div hidden={section !== 'outside'}>
         <OutsideCommunity state={state} active={section === 'outside'} onError={onError} />
       </div>
+      <div hidden={section !== 'clips'}>{children}</div>
     </div>
   );
 }
@@ -211,8 +214,8 @@ function OutsideCommunity({
     <section className="panel outside-community" aria-label="바깥 커뮤니티">
       <div className="panel-heading">
         <div>
-          <h2>바깥 커뮤니티</h2>
-          <p className="muted">관객과 일반 주민이 각자의 관심사로 나누는 이야기</p>
+          <h2>에고서치 · 바깥 커뮤니티</h2>
+          <p className="muted">내 방송에 대한 바깥 커뮤니티의 반응과 주민들의 일상 이야기를 검색합니다</p>
         </div>
         <button className="secondary" disabled={loading} onClick={() => setRefresh((v) => v + 1)}>
           새로고침
@@ -227,7 +230,7 @@ function OutsideCommunity({
       {data.quarantined ? (
         <p role="status">기록 복구 확인이 필요해 커뮤니티 열람과 활동을 보류하고 있어요.</p>
       ) : data.blockedReason ? (
-        <p role="status">{data.blockedReason} 방송 설정의 AI 실행·사용량에서 확인할 수 있어요.</p>
+        <p role="status">{data.blockedReason} 상단 AI 상태 버튼 또는 방송 설정의 연결 탭에서 확인할 수 있어요.</p>
       ) : data.status === 'connection-required' ? (
         <p role="status">AI 계정을 연결하면 주민들의 활동이 시작됩니다.</p>
       ) : data.status === 'waiting-for-live-mode' ? (
@@ -327,7 +330,14 @@ function OutsideCommunity({
             <button className="text-button" onClick={() => reading.move(() => setSelected(null))}>
               ← 글 목록
             </button>
-            <h3>{selected.title}</h3>
+            <h3>
+              {selected.title}{' '}
+              {state.economy.lounge?.stamps?.[`thread:${selected.id}`] && (
+                <span className="host-stamp-badge">
+                  {state.economy.lounge.stamps[`thread:${selected.id}`].label}
+                </span>
+              )}
+            </h3>
             <small>
               <span className="social-author">
                 {selected.author}
@@ -341,6 +351,32 @@ function OutsideCommunity({
               <p className="muted">당시 남긴 이야기입니다. 현재 방송 근거로는 사용하지 않아요.</p>
             )}
             <div className="social-actions">
+              {!state.economy.lounge?.stamps?.[`thread:${selected.id}`] && (
+                <button
+                  className="secondary"
+                  disabled={
+                    busy ||
+                    state.economy.balance < (state.economy.rules?.lounge?.stampCost || 45)
+                  }
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api('economy/lounge/stamp', {
+                        requestId: crypto.randomUUID(),
+                        targetKind: 'thread',
+                        targetId: selected.id,
+                        label: '방장 인증',
+                      });
+                    } catch (e) {
+                      onError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  방장 인증 ({state.economy.rules?.lounge?.stampCost || 45}P)
+                </button>
+              )}
               <button
                 className="secondary"
                 disabled={busy}
@@ -420,7 +456,14 @@ function OutsideCommunity({
                     {data.communities.find((c) => c.id === post.communityId)?.name} ·{' '}
                     {post.kind === 'daily' ? '일상' : '방송 이야기'}
                   </span>
-                  <strong>{post.title}</strong>
+                  <strong>
+                    {post.title}
+                    {state.economy.lounge?.stamps?.[`thread:${post.id}`] && (
+                      <span className="host-stamp-badge" style={{ marginLeft: 6 }}>
+                        {state.economy.lounge.stamps[`thread:${post.id}`].label}
+                      </span>
+                    )}
+                  </strong>
                   <small>
                     <span className="social-author">
                       {post.author}

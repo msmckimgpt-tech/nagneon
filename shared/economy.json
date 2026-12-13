@@ -3,11 +3,30 @@
   "walletCap":200,
   "initialWallet":80,
   "refillSeconds":60,
-  "donationCooldownSeconds":600,
-  "momentCooldownSeconds":90,
-  "hourlyRewardCap":240,
+  "donationCooldownSeconds":900,
+  "momentCooldownSeconds":150,
+  "hourlyRewardCap":320,
+  "maxSingleDonation":120,
+  "comboWindowSeconds":180,
   "minimumWatchSeconds":60,
   "prices":{"thought":15,"profile":30,"relations":25,"interview":40},
+  "lounge":{
+    "themes":[
+      {"id":"default","label":"미드나잇 기본","cost":0,"desc":"기본 나그네온 방송실 스튜디오 톤"},
+      {"id":"amber-arcade","label":"아케이드 앰버","cost":80,"desc":"따뜻한 금빛 오락실 네온 무드"},
+      {"id":"lofi-violet","label":"새벽 로파이 퍼플","cost":120,"desc":"차분한 새벽 저챗 보라빛 네온"},
+      {"id":"mint-terminal","label":"레트로 터미널 민트","cost":150,"desc":"선명한 민트 CRT 감성 테마"}
+    ],
+    "chimes":[
+      {"id":"classic","label":"소프트 벨","cost":0,"desc":"부드러운 기본 2음 알림"},
+      {"id":"coin-8bit","label":"8비트 코인","cost":60,"desc":"경쾌한 레트로 코인 차임"},
+      {"id":"synth-fanfare","label":"신스 팡파르","cost":100,"desc":"티어별 화음 신스 리액션"}
+    ],
+    "viewerBadgeCost":60,
+    "badgePresets":["개근 단골","분위기 메이커","오늘의 MVP","명장면 증인"],
+    "stampCost":45,
+    "stampPresets":["방장 인증","레전드 픽","박제 완료"]
+  },
   "actions":{
     "cheer":{"label":"응원 합창","base":18,"prompt":"이번 순간에 맞춰 짧고 개성 있게 응원한다."},
     "debate":{"label":"관점 바꾸기 토론","base":28,"prompt":"관객끼리 서로 다른 관점으로 짧게 의견을 주고받는다. 개인 비난은 하지 않는다."},

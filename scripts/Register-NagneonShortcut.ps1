@@ -7,8 +7,8 @@ function Register-NagneonShortcut {
         [Parameter(Mandatory=$true)][string]$Executable
     )
     $ErrorActionPreference = 'Stop'
-    $launcher = Join-Path $InstallRoot 'Start-Nagneon.cmd'
-    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Fixed launcher is missing.' }
+    $launcher = Join-Path $InstallRoot 'Nagneon.exe'
+    if (-not (Test-Path -LiteralPath $launcher -PathType Leaf)) { throw 'Fixed GUI launcher is missing.' }
     if (Test-Path -LiteralPath $BackupPath) { throw 'Shortcut backup already exists.' }
     if (Test-Path -LiteralPath $LinkPath) {
         if ((Get-Item -LiteralPath $LinkPath -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked shortcuts are not supported.' }

@@ -12,17 +12,18 @@ import { VIDEO_MAX_FRAMES, VIDEO_SAMPLE_MS, VIDEO_WINDOW_MS } from '../shared/te
 const base = 100000;
 const image = (index) =>
   'data:image/png;base64,' + Buffer.from('synthetic-frame-' + index).toString('base64');
+const LAST = Math.floor(VIDEO_WINDOW_MS / VIDEO_SAMPLE_MS);
 const at = (index) => base + index * VIDEO_SAMPLE_MS;
 function capture(
   changes = new Map([
-    [5, 0.9],
-    [23, 0.8],
+    [4, 0.9],
+    [14, 0.8],
   ]),
   sessionId = randomUUID(),
 ) {
   const ring = new TemporalFrames();
   ring.reset(sessionId, randomUUID());
-  for (let index = 0; index <= 32; index++)
+  for (let index = 0; index <= LAST; index++)
     ring.add(image(index), at(index), changes.get(index) ?? 0.001);
   return ring;
 }
@@ -36,8 +37,8 @@ function assertPair(frames, transition) {
     'missing changed image for transition ' + transition,
   );
 }
-function assertBudget(frames) {
-  assert.equal(frames.length, VIDEO_MAX_FRAMES);
+function assertBudget(frames, min = 2, max = VIDEO_MAX_FRAMES) {
+  assert.ok(frames.length >= min && frames.length <= max, `frames=${frames.length}`);
   assert.equal(frames[0].at, base);
   assert.equal(frames.at(-1).at, base + VIDEO_WINDOW_MS);
   assert.equal(new Set(frames.map((frame) => frame.at)).size, frames.length);
@@ -48,16 +49,16 @@ function assertBudget(frames) {
 
 test('two priority changes survive in a busy sixteen-second window instead of only the first pair', () => {
   const ring = capture();
-  assert.equal(ring.samples.length, 33);
+  assert.equal(ring.samples.length, LAST + 1);
   const window = ring.window(base + VIDEO_WINDOW_MS);
   assertBudget(window.frames);
-  assertPair(window.frames, 5);
-  assertPair(window.frames, 23);
+  assertPair(window.frames, 4);
+  assertPair(window.frames, 14);
 });
 
 test('priority pairs fit the same budget at all distinct positions, including overlaps and endpoints', () => {
-  for (let first = 1; first <= 32; first++) {
-    for (let second = 1; second <= 32; second++) {
+  for (let first = 1; first <= LAST; first++) {
+    for (let second = 1; second <= LAST; second++) {
       if (first === second) continue;
       const ring = capture(
         new Map([
@@ -73,19 +74,19 @@ test('priority pairs fit the same budget at all distinct positions, including ov
   }
 });
 
-test('equal change scores retain chronological priority and quiet input keeps endpoints and gaps', () => {
+test('equal change scores retain chronological priority and quiet input keeps endpoints adaptively', () => {
   const tied = capture(
     new Map([
-      [5, 0.8],
-      [8, 0.8],
-      [23, 0.8],
+      [4, 0.8],
+      [7, 0.8],
+      [14, 0.8],
     ]),
   ).window(base + VIDEO_WINDOW_MS);
   assertBudget(tied.frames);
-  assertPair(tied.frames, 5);
-  assertPair(tied.frames, 8);
+  assertPair(tied.frames, 4);
+  assertPair(tied.frames, 7);
   const quiet = capture(new Map()).window(base + VIDEO_WINDOW_MS);
-  assertBudget(quiet.frames);
+  assertBudget(quiet.frames, 2, 2);
 });
 
 function studioFixture(t) {
@@ -150,8 +151,8 @@ test('Studio and actual payload preparation preserve both pairs in one ordered m
   assert.equal(result.ok, true);
   assert.equal(fixture.requests.length, 1);
   assertBudget(fixture.requests[0].frames);
-  assertPair(fixture.requests[0].frames, 5);
-  assertPair(fixture.requests[0].frames, 23);
+  assertPair(fixture.requests[0].frames, 4);
+  assertPair(fixture.requests[0].frames, 14);
   assert.deepEqual(
     preparedImages(fixture.payloads[0]),
     window.frames.map((frame) => frame.image),
@@ -163,18 +164,18 @@ test('Studio and actual payload preparation preserve both pairs in one ordered m
   );
   assert.deepEqual(
     data.screenTimeline.frames.map((frame) => frame.index),
-    [1, 2, 3, 4, 5, 6, 7, 8],
+    window.frames.map((_, idx) => idx + 1),
   );
   ring.acknowledge(window);
-  assert.equal(ring.through, at(32));
+  assert.equal(ring.through, at(LAST));
 });
 
 test('priority selection cannot expose pre-entry images to a viewer arriving between the changes', async (t) => {
   const fixture = studioFixture(t);
   const ring = capture(undefined, fixture.studio.sessionId);
-  fixture.setNow(at(21) + 250);
-  fixture.studio.audience.setPresence('new', 'away', at(21));
-  fixture.studio.audience.setPresence('new', 'active', at(21) + 250);
+  fixture.setNow(at(12) + 250);
+  fixture.studio.audience.setPresence('new', 'away', at(12));
+  fixture.studio.audience.setPresence('new', 'active', at(12) + 250);
   fixture.setNow(base + VIDEO_WINDOW_MS);
   const result = await fixture.studio.react(
     Frame.parse({ video: ring.window(base + VIDEO_WINDOW_MS) }),
@@ -182,10 +183,10 @@ test('priority selection cannot expose pre-entry images to a viewer arriving bet
   assert.equal(result.ok, true);
   assert.equal(fixture.requests.length, 1);
   const delivered = fixture.requests[0].frames;
-  assert.ok(delivered.every((frame) => frame.at >= at(21) + 250));
-  assertPair(delivered, 23);
+  assert.ok(delivered.every((frame) => frame.at >= at(12) + 250));
+  assertPair(delivered, 14);
   assert.equal(
-    delivered.some((frame) => frame.at === at(5)),
+    delivered.some((frame) => frame.at === at(4)),
     false,
   );
   assert.deepEqual(

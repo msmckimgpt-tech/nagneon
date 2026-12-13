@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 $root = ${quote(root)}
 $install = Join-Path $root 'install with spaces'
 New-Item -ItemType Directory -Path $install | Out-Null
-[IO.File]::WriteAllText((Join-Path $install 'Start-Nagneon.cmd'), '@echo off')
+[IO.File]::WriteAllText((Join-Path $install 'Nagneon.exe'), 'gui-launcher-fixture')
 $shell = New-Object -ComObject WScript.Shell
 foreach ($surface in @('Desktop','Programs')) {
     $path = Join-Path (Join-Path $root $surface) 'Nagneon.lnk'
@@ -31,10 +31,10 @@ foreach ($surface in @('Desktop','Programs')) {
     Register-NagneonShortcut -LinkPath $path -BackupPath $backup -InstallRoot $install -Executable (Join-Path $install 'versions/0.1.11/Nagneon.exe')
     if ((Get-FileHash -LiteralPath $backup).Hash -ne $before) { throw 'Old shortcut bytes were lost.' }
     $link = $shell.CreateShortcut($path)
-    if ($link.TargetPath -ne (Join-Path $install 'Start-Nagneon.cmd') -or $link.Arguments -ne '' -or $link.WorkingDirectory -ne $install) { throw 'Shortcut still selects the old app or profile.' }
+    if ($link.TargetPath -ne (Join-Path $install 'Nagneon.exe') -or $link.Arguments -ne '' -or $link.WorkingDirectory -ne $install) { throw 'Shortcut still selects the old app or profile.' }
     Register-NagneonShortcut -LinkPath $path -BackupPath (Join-Path $root ($surface + '-second.lnk')) -InstallRoot $install -Executable (Join-Path $install 'versions/0.1.12/Nagneon.exe')
     $link = $shell.CreateShortcut($path)
-    if ($link.TargetPath -ne (Join-Path $install 'Start-Nagneon.cmd') -or $link.Arguments -ne '' -or -not $link.IconLocation.Contains('0.1.12')) { throw 'Next release changed the stable target or kept the old icon.' }
+    if ($link.TargetPath -ne (Join-Path $install 'Nagneon.exe') -or $link.Arguments -ne '' -or -not $link.IconLocation.Contains('0.1.12')) { throw 'Next release changed the stable target or kept the old icon.' }
     $current = (Get-FileHash -LiteralPath $path).Hash
     $rejected = $false
     try { Register-NagneonShortcut -LinkPath $path -BackupPath $backup -InstallRoot $install -Executable 'unused.exe' } catch { $rejected = $true }

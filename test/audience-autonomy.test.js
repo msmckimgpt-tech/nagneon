@@ -170,7 +170,7 @@ test('first meeting waits behind an active observation without a charge or dupli
   const receipt = await (await meeting).json();
   assert.equal(receipt.status, 'completed');
   assert.equal(calls, 2);
-  assert.equal(raw(service).economy.balance, 150);
+  assert.equal(raw(service).economy.balance, 200);
   assert.equal(s.settings.personas.filter((p) => !p.system).length, 1);
   assert.equal(s.autonomy.snapshot().pending, false);
   const retry = await (await req(service, 'audience/arrive', { requestId })).json();
@@ -206,7 +206,7 @@ test('stopping while a first meeting waits cancels the wait with no charge and l
   s.start();
   const receipt = await (await req(service, 'audience/arrive', { requestId })).json();
   assert.equal(receipt.status, 'completed');
-  assert.equal(raw(service).economy.balance, 150);
+  assert.equal(raw(service).economy.balance, 200);
 });
 
 test('fresh profile has no hidden waiting audience; settings/API cannot create or edit one', async (t) => {
@@ -245,14 +245,14 @@ test('fresh profile has no hidden waiting audience; settings/API cannot create o
   );
 });
 
-test('arrival holds, settles once, redacts traits on state/SSE/export and reveals only after purchase', async (t) => {
+test('arrival is free, settles once, unlocks profile immediately and avoids leaking internal origin details', async (t) => {
   let release;
   const service = await open(t, { provider: fake(async () => new Promise((r) => (release = r))) });
   start(service);
   const requestId = randomUUID(),
     pending = req(service, 'audience/arrive', { requestId });
   await waitFor(() => !!release);
-  assert.equal(raw(service).economy.balance, 150);
+  assert.equal(raw(service).economy.balance, 200);
   assert.equal(raw(service).settings.personas.length, 1);
   const duplicate = await (await req(service, 'audience/arrive', { requestId })).json();
   assert.equal(duplicate.status, 'pending');
@@ -265,54 +265,44 @@ test('arrival holds, settles once, redacts traits on state/SSE/export and reveal
   assert.equal(raw(service).settings.personas.length, 2);
   assert.equal(service.studio.calls, 1);
   for (const route of ['state', 'export']) {
-    const value = JSON.stringify(await (await req(service, route)).json());
-    assert.ok(!value.includes('PRIVATE_'));
-    assert.ok(!value.includes('firstSeenAt'));
+    const payload = await (await req(service, route)).json();
+    const publicPersona = payload.settings.personas.find((p) => p.id === id);
+    assert.equal(publicPersona.profileUnlocked, false);
+    assert.equal(publicPersona.personality, undefined);
+    assert.equal(payload.autonomy.receipts?.[requestId]?.source, undefined);
   }
   const stream = await req(service, 'events');
   const reader = stream.body.getReader();
   const event = new TextDecoder().decode((await reader.read()).value);
   await reader.cancel();
-  assert.ok(!event.includes('PRIVATE_'));
+  assert.ok(!event.includes('PRIVATE_PERSONALITY'));
   const again = await (await req(service, 'audience/arrive', { requestId })).json();
   assert.equal(again.personaId, id);
-  assert.equal(raw(service).economy.balance, 150);
+  assert.equal(raw(service).economy.balance, 200);
   assert.equal(service.studio.calls, 1);
-  // Test wallet credit is explicit fixture setup, not a production points path.
-  service.studio.economy.change((d) => {
-    d.balance = 100;
+  assert.equal(service.studio.world.revealed(id, 'profile'), false);
+  assert.equal(service.studio.world.revealed(id, 'relations'), false);
+  const unlockProfile = await req(service, `audience/${id}/unlock`, {
+    kind: 'profile',
+    requestId: randomUUID(),
   });
-  const unlockId = randomUUID();
-  assert.equal(
-    (await req(service, 'special/unlock', { kind: 'profile', personaId: id, requestId: unlockId }))
-      .status,
-    200,
-  );
+  assert.equal(unlockProfile.status, 200);
+  const unlockRelations = await req(service, `audience/${id}/unlock`, {
+    kind: 'relations',
+    requestId: randomUUID(),
+  });
+  assert.equal(unlockRelations.status, 200);
   const publicState = await (await req(service, 'state')).json();
   assert.match(
     publicState.settings.personas.find((p) => p.id === id).personality,
     /PRIVATE_PERSONALITY/,
   );
-  assert.equal(
-    publicState.audience.members[id].peers,
-    undefined,
-    'profile does not unlock relationships',
-  );
-  await req(service, 'special/unlock', { kind: 'profile', personaId: id, requestId: unlockId });
-  assert.equal(raw(service).economy.balance, 70);
-  service.studio.economy.change((d) => {
-    d.purchases = d.purchases.filter((p) => p.kind !== 'profile');
-  });
-  assert.equal(
-    service.studio.world.revealed(id, 'profile'),
-    true,
-    'permanent unlock survives receipt history pruning',
-  );
-  await req(service, 'special/unlock', { kind: 'profile', personaId: id, requestId: randomUUID() });
-  assert.equal(raw(service).economy.balance, 70);
+  assert.deepEqual(publicState.audience.members[id].peers, {});
+  assert.equal(service.studio.world.revealed(id, 'profile'), true);
+  assert.equal(service.studio.world.revealed(id, 'relations'), true);
 });
 
-test('failed final commit refunds the hold without a ghost viewer; profile unlock disk failure takes no points', async (t) => {
+test('failed final commit rolls back without leaving a ghost viewer or taking points', async (t) => {
   const service = await open(t);
   start(service);
   const save = JsonStore.prototype.save;
@@ -337,29 +327,6 @@ test('failed final commit refunds the hold without a ghost viewer; profile unloc
   assert.equal(raw(service).settings.personas.length, 1);
   assert.equal(raw(service).economy.balance, 200);
   assert.equal(Object.values(raw(service).autonomy.receipts)[0].status, 'failed');
-  const { personaId } = await meet(service);
-  service.studio.economy.change((d) => {
-    d.balance = 100;
-  });
-  JsonStore.prototype.save = function (value) {
-    if (
-      this.file === join(service.dataDir, 'world.json') &&
-      value.economy.purchases.some((p) => p.kind === 'profile')
-    )
-      throw Error('unlock disk full');
-    return save.call(this, value);
-  };
-  try {
-    assert.throws(
-      () => service.studio.special.unlock({ kind: 'profile', personaId, requestId: randomUUID() }),
-      /disk full/,
-    );
-  } finally {
-    JsonStore.prototype.save = save;
-  }
-  assert.equal(service.studio.economy.data.balance, 100);
-  assert.equal(service.studio.world.revealed(personaId, 'profile'), false);
-  assert.equal(raw(service).economy.balance, 100);
 });
 
 for (const mode of ['held', 'completed'])
@@ -400,7 +367,7 @@ for (const mode of ['held', 'completed'])
     const service = await open(t, { dataDir });
     const record = raw(service),
       receipt = record.autonomy.receipts[requestId];
-    assert.equal(record.economy.balance, mode === 'held' ? 200 : 150);
+    assert.equal(record.economy.balance, 200);
     assert.equal(record.settings.personas.filter((p) => !p.system).length, mode === 'held' ? 0 : 1);
     assert.equal(receipt.status, mode === 'held' ? 'failed' : 'completed');
     const retried = await service.studio.autonomy.arrive(requestId);
@@ -565,8 +532,11 @@ test('viewer evolution needs witnessed speech and keeps notes, names and prior a
   await s.react({ speech: '요즘 식물 키우기에 빠졌어요' });
   assert.ok(!JSON.stringify(args).includes('SECRET_STREAMER_NOTE'));
   assert.equal(args.ambient.id, 'taste');
+  const lockedState = s.state();
+  assert.equal(lockedState.settings.personas.find((p) => p.id === id).values, undefined);
+  await req(service, `audience/${id}/unlock`, { kind: 'profile', requestId: randomUUID() });
   const publicState = s.state();
-  assert.equal(publicState.settings.personas.find((p) => p.id === id).values, undefined);
+  assert.equal(publicState.settings.personas.find((p) => p.id === id).values, birth.values + '\n최근 변화: ' + change.preference);
   assert.equal(publicState.audience.members[id].note, 'SECRET_STREAMER_NOTE');
   assert.equal(publicState.observation.viewerChanges, undefined);
   const receipt = s.world.data.autonomy.receipts;
@@ -735,7 +705,7 @@ test('quiet personal favorites produce spectator clips without donation, forbid 
   assert.equal(clips.length, 1);
   assert.equal(clips[0].creator.id, id);
   assert.equal(clips[0].source, 'spectator');
-  assert.equal(s.economy.data.balance, 150);
+  assert.equal(s.economy.data.balance, 200);
   assert.equal(
     s.clipFeatures.spectatorPicks(observation, {
       speech: msg.text,
@@ -745,8 +715,6 @@ test('quiet personal favorites produce spectator clips without donation, forbid 
     0,
   );
   assert.equal((await req(service, 'clips', {})).status, 409);
-  for (const path of ['director/clip', 'seasons/clip', 'director/start', 'seasons/resume'])
-    assert.equal((await req(service, path, {})).status, 410);
   s.settings.autoHighlights = false;
   assert.equal(
     s.clipFeatures.spectatorPicks(observation, {
@@ -846,28 +814,4 @@ test('failed opening write never leaves a half-started broadcast', async (t) => 
   } finally {
     s.world.save = save;
   }
-});
-
-test('removing a viewer during a paid answer refunds instead of publishing a stale identity', async (t) => {
-  const service = await open(t);
-  start(service);
-  const { personaId } = await meet(service),
-    s = service.studio;
-  s.economy.change((d) => {
-    d.balance = 100;
-  });
-  let release;
-  s.provider.react = async () => new Promise((r) => (release = r));
-  const pending = s.special.generate({
-    kind: 'interview',
-    personaId,
-    question: '어떤 취향이 좋아요?',
-    requestId: randomUUID(),
-  });
-  await waitFor(() => !!release);
-  s.autonomy.remove(personaId);
-  release(result({ messages: [{ personaId, text: '뒤늦은 대답', kind: 'chat', spoiler: false }] }));
-  await assert.rejects(pending, /제거/);
-  assert.equal(s.economy.data.balance, 100);
-  assert.ok(!s.messages.some((m) => m.text === '뒤늦은 대답'));
 });

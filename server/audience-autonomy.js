@@ -17,7 +17,7 @@ import {
   witnessedStyleScene,
 } from './viewer-speech-adaptation.js';
 
-export const ARRIVAL_PRICE = 50;
+export const ARRIVAL_PRICE = 0;
 const blankMember = () => ({
   sessions: 0,
   seconds: 0,
@@ -182,7 +182,7 @@ export class AudienceAutonomy {
       path,
       key,
       label:
-        path === 'points' ? `포인트로 열린 첫 만남 · ${profiles[key].label}` : profiles[key].label,
+        path === 'points' ? `직접 초대 · ${profiles[key].label}` : profiles[key].label,
       ...(clip ? { clipId: clip.id } : {}),
     };
   }
@@ -211,9 +211,7 @@ export class AudienceAutonomy {
       throw new Error('실제 AI 방송 중에 새로운 관객을 만날 수 있습니다.');
     if (s.busy || this.pending)
       throw new Error('관객 응답이 끝난 뒤 새로운 만남을 열 수 있습니다.');
-    if (path === 'points' && !s.settings.pointsEnabled)
-      throw new Error('포인트 기능이 꺼져 있습니다.');
-    // Resolve the authoritative stored source before holding points. Never use
+    // Resolve the authoritative stored source before recording receipt. Never use
     // a caller's copied title/scene or grant an old origin a new reading.
     if (path !== 'clip' && clip) throw Error('클립 유입 경로를 확인하세요.');
     const actualClip = path === 'clip' ? s.clips.get(z.string().uuid().parse(clip?.id)) : null;
@@ -221,11 +219,9 @@ export class AudienceAutonomy {
     const aiFeature = path === 'points' ? 'invite' : 'discovery';
     s.ai.assertAllowed(aiFeature);
     const source = this.source(path, actualClip),
-      cost = path === 'points' ? ARRIVAL_PRICE : 0,
+      cost = 0,
       at = s.now();
     this.world.change((d) => {
-      if (d.economy.balance < cost) throw new Error('새로운 만남에 필요한 포인트가 부족합니다.');
-      d.economy.balance -= cost;
       d.autonomy.receipts[requestId] = {
         status: 'pending',
         cost,
@@ -242,7 +238,6 @@ export class AudienceAutonomy {
         at,
         fingerprint: createHash('sha256').update(requestId).digest('hex'),
       });
-      s.economy.entry(d.economy, 'hold', -cost, '새로운 관객을 구성하는 동안 포인트 보관');
     });
     const epoch = s.epoch;
     this.pending = requestId;
@@ -279,7 +274,7 @@ export class AudienceAutonomy {
         throw new Error('방송이 끝나 새로운 만남을 취소했습니다.');
       s.tokens += Number(result.usage?.total_tokens) || 0;
       const birth = result.observation.arrival;
-      if (!birth) throw new Error('관객을 구성하지 못해 포인트를 반환합니다.');
+      if (!birth) throw new Error('관객을 구성하지 못했습니다.');
       const name = birth.name?.trim();
       if (!name || s.settings.blockedWords.some((w) => normalized(name).includes(normalized(w))))
         throw new Error('관객 이름이 방송 규칙에 맞지 않습니다.');
@@ -325,7 +320,6 @@ export class AudienceAutonomy {
         purchase.result = { personaId: p.id };
         Object.assign(d.autonomy.receipts[requestId], { status: 'completed', personaId: p.id });
         d.autonomy.lastArrivalAt = s.now();
-        s.economy.entry(d.economy, 'purchase', 0, `새로운 만남 완료 · ${cost}P 사용`);
       });
       s.audience.presence[p.id] = firstTutorial
         ? 'away'
@@ -344,8 +338,10 @@ export class AudienceAutonomy {
         const purchase = d.economy.purchases.find((p) => p.id === requestId);
         purchase.status = 'failed';
         purchase.error = error.message;
-        d.economy.balance += cost;
-        s.economy.entry(d.economy, 'refund', cost, error.message);
+        if (cost > 0) {
+          d.economy.balance += cost;
+          s.economy.entry(d.economy, 'refund', cost, error.message);
+        }
       });
       throw error;
     } finally {
