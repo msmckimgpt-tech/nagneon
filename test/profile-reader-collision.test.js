@@ -274,6 +274,102 @@ test('a source metadata write raises the floor only after materializing a valida
   assert.deepEqual((await f.open()).studio.world.data.socialWorld, expected.socialWorld);
 });
 
+test('reader4 returns a detached source without treating expired or synthetic evidence as current', async (t) => {
+  const f = await fixture(t);
+  const expected = worldWithFact(f.initialWorld);
+  const thread = expected.socialWorld.threads[0];
+  write(f.dir, 'world', expected);
+  const { studio } = await f.open();
+  const stored = studio.social.detail(thread.id);
+  assert.deepEqual(stored.externalFact, fact());
+  assert.equal(stored.externalFactStatus, 'expired');
+  assert.equal(stored.reactionKind, 'fictional-personal-reaction');
+  assert.equal(stored.recommendationCount, 2);
+  assert.ok(stored.comments.every((row) => row.residentId === undefined));
+  stored.externalFact.metrics[0].value = 0;
+  assert.deepEqual(studio.social.detail(thread.id).externalFact, fact());
+  t.mock.method(studio, 'now', () => 1000);
+  assert.equal(studio.social.detail(thread.id).externalFactStatus, 'synthetic');
+  studio.world.change((w) => {
+    w.socialWorld.threads[0].trendFact.evidenceKind = 'official-api';
+  });
+  assert.equal(studio.social.detail(thread.id).externalFactStatus, 'observed');
+  studio.world.change((w) => {
+    w.socialWorld.preferences.hiddenThreads.push(thread.id);
+  });
+  assert.equal(studio.social.detail(thread.id), null);
+  assert.equal(f.modelCalls(), 0);
+});
+
+test('a legacy source pair remains private and survives an unrelated save and restart', async (t) => {
+  const f = await fixture(t);
+  const expected = worldWithFact(f.initialWorld);
+  const thread = expected.socialWorld.threads[0];
+  thread.trendFact = { sourceUrl: 'https://legacy.example.org/fact', observedAt: 990 };
+  write(f.dir, 'world', expected);
+  const { studio } = await f.open();
+  assert.equal('externalFact' in studio.social.detail(thread.id), false);
+  studio.world.change((w) => {
+    w.autonomy.broadcastSeconds += 1;
+  });
+  await f.close();
+  const restarted = (await f.open()).studio;
+  assert.deepEqual(restarted.social.data().threads[0].trendFact, thread.trendFact);
+  assert.equal('externalFact' in restarted.social.detail(thread.id), false);
+  assert.equal('externalFactStatus' in restarted.social.detail(thread.id), false);
+  assert.equal(f.modelCalls(), 0);
+});
+
+test('a malformed source cannot fall back to a legacy pair, rotate backups or promote a profile', async (t) => {
+  const f = await fixture(t);
+  const expected = worldWithFact(f.initialWorld);
+  const thread = expected.socialWorld.threads[0];
+  const { studio } = await f.open();
+  remember(studio.journal, '원'.repeat(4000));
+  await f.close();
+  thread.trendFact.sourceUrl = 'https://example.com/unverified';
+  write(f.dir, 'world', expected);
+  write(f.dir, 'profile-format', trendFloor);
+  writeFileSync(join(f.dir, 'world.json.bak.1'), JSON.stringify(f.initialWorld));
+  const before = inventory(f.dir);
+  await assert.rejects(f.open(), /기본 저장 파일을 자동 복구할 수 없습니다/);
+  assert.deepEqual(inventory(f.dir), before);
+  assert.equal(f.modelCalls(), 0);
+});
+
+test('a bad source mutation leaves the current world, reader and disk intact', async (t) => {
+  const f = await fixture(t);
+  const { studio } = await f.open();
+  const old = structuredClone(studio.world.data);
+  const before = inventory(f.dir);
+  const valid = fact();
+  for (const invalid of [
+    null,
+    {},
+    { ...valid, sourceUrl: 'https://user@store.steampowered.com/news/app/123/view/456' },
+    { ...valid, sourceUrl: valid.sourceUrl + '?token=private' },
+    { ...valid, observedAt: 1101 },
+    { ...valid, publishedAt: 1001 },
+    { ...valid, expiresAt: valid.observedAt },
+    { ...valid, metrics: [{ ...valid.metrics[0], scope: 'topic' }] },
+    { ...valid, metrics: [{ ...valid.metrics[0], sourceUrl: 'https://example.org/' }] },
+    { ...valid, metrics: [{ ...valid.metrics[0], observedAt: 1001 }] },
+    { ...valid, extra: 'unknown' },
+    { sourceUrl: 'file:///local', observedAt: 1000 },
+    { sourceUrl: valid.sourceUrl, observedAt: 1000, headline: '부분 기록' },
+  ]) {
+    assert.throws(() =>
+      studio.world.change((w) => {
+        w.socialWorld = worldWithFact(w).socialWorld;
+        w.socialWorld.threads[0].trendFact = invalid;
+      }),
+    );
+  }
+  assert.deepEqual(studio.world.data, old);
+  assert.deepEqual(inventory(f.dir), before);
+  assert.equal(f.modelCalls(), 0);
+});
+
 test('invalid mention source rejects validation even with trendFloor', async (t) => {
   const f = await fixture(t),
     original = worldWithFact(f.initialWorld);
