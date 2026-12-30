@@ -19,7 +19,7 @@
     "format:check": "prettier --check src/App.tsx src/style.css src/types.ts server/studio.js server/studio-live-pipeline.js server/background-scheduler.js server/social-writing.js server/index.js \"server/routes/*.js\""
   },
   "dependencies": {
-    "@grpc/grpc-js": "1.14.5",
+    "@grpc/grpc-js": "1.14.6",
     "@grpc/proto-loader": "0.8.1",
     "express": "^5.1.0",
     "lucide-react": "^0.468.0",
